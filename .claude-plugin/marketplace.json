@@ -1,0 +1,13 @@
+{
+  "name": "dev-flow-lite",
+  "owner": {
+    "name": "Iga Rygielska"
+  },
+  "plugins": [
+    {
+      "name": "dev-flow-lite",
+      "source": "./",
+      "description": "Structured, standards-aware development workflows for Claude Code"
+    }
+  ]
+}

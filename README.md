@@ -8,6 +8,17 @@ Structured, standards-aware development workflows for Claude Code. Describe what
 >
 > **Turn off maister.** In a project that uses dev-flow-lite, disable or uninstall maister. Both use `.maister/`, and the old maister guard blocks the new test runner.
 
+## Installation
+
+In Claude Code:
+
+```
+/plugin marketplace add igar6/dev-flow-lite
+/plugin install dev-flow-lite@dev-flow-lite
+```
+
+Commands are then available as `/dev-flow-lite:...` (start with `/dev-flow-lite:init`).
+
 ## Getting Started
 
 1. Initialize your project. This scans the codebase and creates `.maister/docs/` with the standards and project docs it detects, and `.maister/config.yml` with the project's settings:
