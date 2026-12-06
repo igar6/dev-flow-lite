@@ -1,48 +1,5 @@
 /**
- * The close-out guard: the last thing a run does, and the reason a dispatched
- * one cannot finish in silence.
- *
- * THE DEFECT THIS MODULE EXISTS FOR. A dispatched worker ran every node, was
- * re-entered after its gate, committed, pushed, recorded its closing outcome
- * value — and published no close-out message. Its chain has no second path to
- * learn a dispatch is over: the outbox is the return channel, so the chain
- * waited forever while every local sign said success. The branch was pushed,
- * the worker's own state said `closed-out`, and its process had exited.
- *
- * The prose half of the fix names the publish step in the closing node of every
- * definition. This is the half that makes forgetting it a failure rather than a
- * silence: a dispatched run (`isDispatchedRun`: a cockpit driver carrying a
- * `dispatch_id`, or the legacy `driver.kind: dispatch`) reaches `RUN-COMPLETE` only once
- * its outbox holds a close-out, and otherwise ends on
- * `RUN-FAILED: closeout-unpublished`, which names the verb that was owed.
- *
- * WHY THE OUTBOX COORDINATES ARE FLAGS. The engine's state records the driver's
- * kind and at most the dispatch's id, which it reads only to know the run is
- * dispatched — never as the id to check, and never an outbox root. Those two live in the worker's seed, which already hands them to
- * it, spelled exactly as they are spelled here, for the outbox verb it runs to
- * publish. So the guard asks for what the worker already holds instead of
- * widening a contract block the daemon also writes. A dispatch-driven run that
- * omits them is refused the same way a run that published nothing is refused:
- * the guard cannot prove the close-out landed, and an unprovable close-out is
- * the whole defect.
- *
- * WHY IT READS THROUGH THE SHARED LIBRARY. The on-disk shape of an outbox is
- * spelled once, in the plugin-root `lib/outbox-files.mjs`, which the umbrella
- * runtime's writer claims those names against. This module never builds one:
- * it calls that library's reader, the way `state.mjs` already reaches across
- * the plugin for `lib/state-scan.mjs`, and never imports the umbrella — the
- * engine runs whole without it. A second copy of the convention here would
- * answer confidently and wrongly the first time the convention moved.
- *
- * WHAT IT DELIBERATELY DOES NOT COVER. A close-out that degraded — the outbox
- * was unwritable and the verb handed back a `DISPATCH-RESULT:` line instead —
- * writes no file and would fail this check. It never reaches it: that line is
- * itself the turn's last line, so a degraded close-out ends the turn on the
- * marker it produced and never asks for this one. The two are alternatives, not
- * a sequence.
- *
- * A `cockpit` driver is not guarded and owes no message: it has no outbox,
- * because nothing dispatched it. Neither does a terminal run.
+ * The run-ending judge: the last thing a run does.
  *
  * WHICH MARKER, FROM THE RUN'S OWN STATUS. The marker is decided by
  * `task.status`, never by the driver alone: a run whose last node failed must
@@ -63,10 +20,6 @@
  *   state file means there is no run to close. Both are refusals: printing a
  *   verdict for a run that has not recorded one is the defect this reading
  *   closes.
- *
- * Under a dispatch driver the close-out check runs for every ending, a failed
- * one included — a failed dispatch still owes its chain a close-out graded
- * `failed`, or the chain waits on it forever.
  *
  * WHAT A COMPLETED RUN STILL OWES. `completed` is a claim about the graph, and
  * the status alone cannot back it: a node an overlay added as a dangling leaf,
@@ -98,10 +51,7 @@
  * checkpoint raised before the close, asks for it. A run that recorded
  * `completed` with a held choice no approval matches is refused
  * `run-held-unapproved`, naming each one by node, question and choice. It is
- * judged after `run-nodes-unfinished` and before the close-out check, so a
- * close-out published too early never ends such a run `RUN-COMPLETE`, and a
- * dispatched run whose driver could not ask the checkpoint ends on this marker
- * whether or not its outbox holds a close-out. Only `completed` is judged.
+ * judged after `run-nodes-unfinished`. Only `completed` is judged.
  *
  * WHAT IS MISSING FROM DISK. Every ending the verb judges also reconciles what
  * the run declared against what is there: one `missing-artifact: <node> <path>`
@@ -139,18 +89,15 @@
  * nothing is checked and a warning says so rather than guessing.
  *
  * The codes this module raises: `state-missing`, `state-unreadable`,
- * `run-not-ended`, `run-needs-unmet`, `run-nodes-unfinished`, `run-held-unapproved` and
- * `closeout-unpublished`. The
- * failed ending's `run-failed` rides beside its marker and is not a refusal.
+ * `run-not-ended`, `run-needs-unmet`, `run-nodes-unfinished`, and
+ * `run-held-unapproved`. The failed ending's `run-failed` rides beside its marker and is not a refusal.
  */
 
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { published } from '../../../../lib/outbox-files.mjs';
 import { Refusal } from '../../../../lib/canonical.mjs';
 import { gateCard } from './dashboard.mjs';
-import { isDispatchedRun, isTerminalDriver } from './driver.mjs';
 import { atClose, heldApprovalBefore, unmetNeeds } from './gate-brief.mjs';
 import { REQUEST_SUFFIX } from './gate-index.mjs';
 import { currentAnswer } from './items.mjs';
@@ -161,9 +108,6 @@ import { isPlainObject, parse } from './state-read.mjs';
 /** The closing markers, spelled here once. */
 const COMPLETE = 'RUN-COMPLETE';
 const FAILED = 'RUN-FAILED';
-
-/** The type a close-out message carries in its filename. */
-const CLOSEOUT = 'closeout';
 
 /** The statuses that end a run; any other one has not recorded its ending. */
 const ENDINGS = new Set(['completed', 'failed', 'stopped']);
@@ -177,7 +121,7 @@ const ENDINGS = new Set(['completed', 'failed', 'stopped']);
  * onto the exit code. `ok` is true exactly when the marker is `RUN-COMPLETE`.
  * A refusal carries neither list. Only a genuine internal fault escapes.
  */
-export function runComplete({ state, outbox, dispatch_id: dispatchId }) {
+export function runComplete({ state }) {
   try {
     const { doc } = readRun(state);
     const task = isPlainObject(doc.task) ? doc.task : {};
@@ -201,11 +145,6 @@ export function runComplete({ state, outbox, dispatch_id: dispatchId }) {
       if (waiting.length) throw new Refusal('run-held-unapproved', unapproved(state, waiting));
     }
 
-    if (isDispatchedRun(doc)) {
-      const refusal = closeoutRefusal({ outbox, dispatchId });
-      if (refusal) return refusal;
-    }
-
     const nodes = nodesOf(doc);
     // Only with the HTML output on: a run that turned it off owes no page.
     const companions = htmlOutput(doc) ? companionsOfRun(doc, runDir) : null;
@@ -220,9 +159,9 @@ export function runComplete({ state, outbox, dispatch_id: dispatchId }) {
       };
     }
     const result = { ok: true, marker: COMPLETE, errors: [], ...reconciled };
-    // What the entry point prints under a terminal driver: a child run's
-    // parent walks on, so only a top-level run is pointed at the wrap-up.
-    if (isTerminalDriver(doc)) result.wrap_up = isPlainObject(doc.orchestrator) && isPlainObject(doc.orchestrator.parent) ? 'child' : 'run';
+    // What the entry point prints: a child run's parent walks on, so only a
+    // top-level run is pointed at the wrap-up.
+    result.wrap_up = isPlainObject(doc.orchestrator) && isPlainObject(doc.orchestrator.parent) ? 'child' : 'run';
     if (status === 'stopped') result.notice = `run stopped: ${stopOf(nodes, doc, runDir)}`;
     return result;
   } catch (err) {
@@ -231,19 +170,6 @@ export function runComplete({ state, outbox, dispatch_id: dispatchId }) {
     }
     throw err;
   }
-}
-
-/** A dispatched run's close-out, checked in its outbox; null when it landed. */
-function closeoutRefusal({ outbox, dispatchId }) {
-  if (!outbox || !dispatchId) {
-    return refused('this run is driven by a dispatch, so its close-out is owed to the outbox its seed names, and neither --outbox nor --dispatch-id was given, so nothing can be checked. Publish the close-out with the umbrella runtime\'s outbox verb (--type=closeout, with the grade and summary the seed\'s close-out contract asks for), then run this verb again with the same --outbox root and --dispatch-id.');
-  }
-
-  const messages = published({ outbox, dispatch_id: dispatchId });
-  if (messages.some(message => message.type === CLOSEOUT)) return null;
-
-  const sent = messages.map(message => message.type);
-  return refused(`the outbox for dispatch ${dispatchId} holds ${sent.length ? `${sent.join(', ')} and no close-out` : 'no message at all'}, so the dispatching chain has not learned this run is over and will wait forever. Publish the close-out with the umbrella runtime's outbox verb (--type=closeout, with the grade and summary the seed's close-out contract asks for), then run this verb again.`);
 }
 
 /**
@@ -301,8 +227,7 @@ function needsUnmet(state, { gaps, skippable, toRun }) {
 
 /**
  * The held-choices refusal: each choice still waiting, as `<node>: <question> →
- * <choice>`, and the recovery — ask the checkpoint that approves them, or,
- * where the driver could not ask it, echo the marker as the run's ending.
+ * <choice>`, and the recovery — ask the checkpoint that approves them.
  */
 function unapproved(state, waiting) {
   const named = waiting.map(({ node, question_id: questionId, item }) => {
@@ -311,19 +236,12 @@ function unapproved(state, waiting) {
   });
   return `${state} records task.status completed, but ${waiting.length === 1 ? 'a choice the run held for approval has' : `${waiting.length} choices the run held for approval have`} no approval: ${named.join('; ')}. `
     + `Ask ${HELD_APPROVAL} (gate-brief --node=${HELD_APPROVAL}) and record its answer, then run this verb again; a continue approves them`
-    + `${waiting.some(each => isOpenHeld(each.item)) ? ', and a question with no choice yet is settled by its revise of that step, with the choice in your note' : ''}. `
-    + `Under a driver whose request writer refused that checkpoint, this marker is the run's ending: echo it.`;
-}
-
-/** A run that cannot show its close-out, with the recovery in the message. */
-function refused(message) {
-  return { ok: false, marker: `${FAILED}: closeout-unpublished`, errors: [{ code: 'closeout-unpublished', message }] };
+    + `${waiting.some(each => isOpenHeld(each.item)) ? ', and a question with no choice yet is settled by its revise of that step, with the choice in your note' : ''}.`;
 }
 
 /**
  * The state file, raw and parsed. The parsed document goes through the reader
- * every other state consumer shares, and whether the run is dispatched is
- * read off it by the one rule in `driver.mjs`.
+ * every other state consumer shares.
  */
 function readRun(state) {
   let raw;
@@ -431,8 +349,8 @@ function failureOf(nodes) {
  * A stopped node that carries a summary ran and adopted its child's stop — the
  * unexecuted nodes a stop records carry none — so that node is the cause.
  * Otherwise the stop came from a gate, and the gate is the completed one
- * answered last. Its option is the request file's answer, as a label, when a
- * driven run left one; a gate asked in session records it among its summary's
+ * answered last. Its option is the request file's answer, as a label, when an
+ * older run left one; a gate asked in session records it among its summary's
  * decisions instead. An option that cannot be found is said to be missing
  * rather than guessed.
  */

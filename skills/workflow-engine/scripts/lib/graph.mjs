@@ -13,7 +13,7 @@
  * this engine out of the prose companion beside its own definition, so a
  * missing companion is a fact of the file in hand and an error. The other three
  * name something an environment this validator cannot see may provide: a
- * `workflow:` target may come from a workspace eject, and a `skill:` or
+ * `workflow:` target may come from a project eject, and a `skill:` or
  * `agent:` target from a plugin installed later or a project this definition
  * is not being validated in, so all three warn when the name is found nowhere
  * — for a skill or an agent, nowhere in the project, the operator's own
@@ -188,8 +188,8 @@ const BASE_REF = /^(?:builtin:)?[a-z][a-z0-9-]*$|^[^/].*\.ya?ml$/;
 /** The four target schemes. The list is closed; anything else is an error. */
 const SCHEMES = ['skill', 'agent', 'direct', 'workflow'];
 
-/** The only two node fields an overlay may tune. `uses` is immutable by design. */
-const TUNABLE = ['with', 'provider'];
+/** The only node field an overlay may tune. `uses` is immutable by design. */
+const TUNABLE = ['with'];
 
 /**
  * The closed key sets of a version 1 document, one per level. A key outside
@@ -205,7 +205,7 @@ const TUNABLE = ['with', 'provider'];
  * key, so an `id:` written inside a node is refused like any other key outside
  * the set.
  */
-const DEFINITION_KEYS = ['name', 'version', 'description', 'inputs', 'outputs', 'display', 'nodes', 'html_companions', 'brief', 'chain_only', 'changes_code'];
+const DEFINITION_KEYS = ['name', 'version', 'description', 'inputs', 'outputs', 'display', 'nodes', 'html_companions', 'brief', 'changes_code'];
 const OVERLAY_KEYS = ['extends', 'version', 'disable', 'tune', 'add', 'profiles', 'display', 'html_companions', 'brief', 'subagents', 'changes_code'];
 const PROFILE_KEYS = ['disable', 'tune', 'add', 'display', 'html_companions', 'brief', 'subagents', 'changes_code'];
 export const DISPLAY_KEYS = ['icons', 'titles', 'option_labels', 'headers', 'part_asks', 'gate_kinds'];
@@ -333,7 +333,7 @@ const RESERVED_PATHS = [
  * same while they asked different questions and stopped on different answers.
  */
 const NODE_KEYS = [
-  'id', 'uses', 'needs', 'when', 'with', 'outputs', 'type', 'ask', 'options', 'on', 'dir', 'provider',
+  'id', 'uses', 'needs', 'when', 'with', 'outputs', 'type', 'ask', 'options', 'on',
 ];
 
 /** The warning vocabulary, so no call site spells a prefix by hand. */
@@ -391,7 +391,6 @@ const WARN = {
  * reason: a code a caller greps for must have exactly one spelling.
  */
 export const SUBRUN_REFUSAL = {
-  onDirNode: 'subrun-on-dir-node',
   recursion: 'subrun-recursion',
   targetUnresolved: 'subrun-target-unresolved',
   outputReserved: 'subrun-output-reserved',
@@ -438,13 +437,6 @@ export function checkSubrunStart({ node, parent = null, project = null } = {}) {
   const written = uses.startsWith(WORKFLOW_SCHEME) ? uses.slice(WORKFLOW_SCHEME.length) : null;
   if (written === null) return null;
 
-  if (typeof node.dir === 'string' && node.dir !== '') {
-    return {
-      code: SUBRUN_REFUSAL.onDirNode,
-      message: 'a workflow node carrying dir: dispatches into that directory and keeps its dispatch meaning; '
-        + 'remove dir: to run it as a child of this run, or dispatch it',
-    };
-  }
   if (parent !== null && parent !== undefined) {
     return {
       code: SUBRUN_REFUSAL.recursion,
@@ -1228,10 +1220,9 @@ function splitTarget(written) {
  * installed plugin of that name. The project is never searched for it, because
  * a namespace is precisely the author saying which plugin they mean.
  *
- * Exported because the dispatch runtime reads a skill's file to decide whether
- * it can honour a driver, and it must read the same file this resolution would
- * run: two lookups that could disagree would let a definition validate against
- * one skill and dispatch another.
+ * Exported so a reader of a skill's file reads the same file this resolution
+ * would run: two lookups that could disagree would let a definition validate
+ * against one skill and run another.
  */
 export function locateTarget(scheme, written, { project = null } = {}) {
   const target = splitTarget(String(written));
@@ -1288,10 +1279,8 @@ export function locateTarget(scheme, written, { project = null } = {}) {
  *
  * Exported, and shared with the validator, because the defect it closes is a
  * definition that **validates against one file and runs another**: the prose
- * resolved four homes and this module used to test one, so a workspace eject
- * was invisible to `validate` and decisive at run time. The umbrella's own
- * definition-path resolution has the same shape of bug and is deliberately
- * left alone — the export is what makes swapping it a one-line follow-up.
+ * resolved four homes and this module used to test one, so a project eject
+ * was invisible to `validate` and decisive at run time.
  */
 export function locateWorkflow(name, root = null) {
   const bare = bareWorkflowName(name);
@@ -1356,7 +1345,7 @@ function hiddenOverlay(definition, overlays) {
  *
  * Three of the four schemes are undecidable. A `workflow:` target is searched
  * in all four homes `locateWorkflow` knows, but may still be provided by a
- * workspace this validator is not being run inside, and a
+ * project this validator is not being run inside, and a
  * `skill:` or `agent:` target by a plugin installed later, or by a project
  * this definition will be run in but is not being validated in — so none of the
  * three is an error merely for being absent from every tree searched. The
@@ -1629,8 +1618,7 @@ function buildGraph({ definition, overlays, profile, errors }) {
   // it is ever folded into the canonical node list or reaches the hash: an icon
   // hint or a title is cosmetic, and a graph whose only change is what a viewer
   // draws or calls a node is the same executable graph. Were it inside the
-  // envelope, every frozen sub-run child and every frozen dispatched chain
-  // would refuse on drift over a label.
+  // envelope, every frozen sub-run child would refuse on drift over a label.
   const displays = [{ file, prefix: '', block: doc.display }];
   for (const overlay of overlays) displays.push({ file: overlay.file, prefix: '', block: overlay.doc?.display });
   for (const overlay of overlays) {
@@ -1758,7 +1746,7 @@ function findingKey(error) {
  * is contractually required to refuse: a run that validated clean then dies
  * mid-node with `value-not-flow-safe`, halfway through a graph, with a state
  * file recording nodes that already ran. `"docs\reports"` is the realistic
- * trigger — a Windows-looking path in a `with:` or a `dir:`, where the `\r` was
+ * trigger — a Windows-looking path in a `with:`, where the `\r` was
  * never meant as an escape at all.
  *
  * So it is a validate-time rejection: the run fails before it starts, at the
@@ -1843,12 +1831,7 @@ function applyOps(body, file, prefix, graph, errors) {
       if (TUNABLE.includes(key)) continue;
       fail(errors, file, `${dotted}.${key}`, `only ${TUNABLE.join(', ')} may be tuned; "${key}" may not`, id);
     }
-    const node = nodes.get(id);
-    for (const key of TUNABLE) {
-      if (patch[key] === undefined) continue;
-      if (key === 'with') mergeWith(node, patch.with);
-      else node[key] = patch[key];
-    }
+    if (patch.with !== undefined) mergeWith(nodes.get(id), patch.with);
   }
 
   for (const [id, node] of Object.entries(isMap(body.add) ? body.add : {})) {
@@ -1859,7 +1842,7 @@ function applyOps(body, file, prefix, graph, errors) {
       // that blocks nothing, under a name a reviewer reads as the original.
       fail(errors, file, dotted,
         `add names "${id}", which ${disabler(removed.get(id), file)} disables; a disabled node cannot come back under `
-        + 'its own id, because its dependents no longer wait for it. To change its inputs, tune its with or provider '
+        + 'its own id, because its dependents no longer wait for it. To change its inputs, tune its with '
         + 'instead of disabling it; to put something else in its place, add it under a new id and list the nodes that '
         + 'should wait for it under before:', id);
       continue;
@@ -2000,8 +1983,8 @@ function isMap(value) {
  * `task.key` at freeze time and the tracker mirror adopts the existing ticket
  * as the run's parent instead of creating a fresh epic beside it.
  *
- * It is an attribute rather than a reserved input name because a chain names
- * its inputs for what they mean to the chain — `ticket`, `issue`, `story` —
+ * It is an attribute rather than a reserved input name because a workflow names
+ * its inputs for what they mean to it — `ticket`, `issue`, `story` —
  * and a convention that forces one spelling would either rename half of them
  * or quietly miss the other half. A reader that does not know the attribute
  * tolerates it and simply does not act on it. Nothing about the attribute
@@ -2181,9 +2164,8 @@ function checkOutputs(outputs, nodes, file, errors, removed, warnings) {
  * top-level block rather than a per-node field. A hint or a title on a node
  * would enter the canonical node list and therefore the digest, and correcting
  * one would re-hash every definition that carries it — making every frozen
- * sub-run child refuse `subrun-graph-drifted` and every frozen dispatched chain
- * refuse `dispatch-graph-drifted` over a cosmetic edit. Outside the envelope the
- * same edit costs nothing and no chain notices.
+ * sub-run child refuse `subrun-graph-drifted` over a cosmetic edit. Outside
+ * the envelope the same edit costs nothing and no run notices.
  *
  * The icon hints (`ICON_HINTS`, from `display.mjs`) are a closed set, and closed
  * as an **error**: the dashboard resolves a hint through a lookup table it
@@ -2732,13 +2714,6 @@ function checkDefinition(definition, errors) {
       `description is one paragraph of plain text saying what the workflow is for and when to use it, on one line; `
       + `${typeof doc.description === 'string' ? (doc.description.trim() === '' ? 'an empty string' : 'text with a line break or a tab') : describe(doc.description)} is not`, null);
   }
-  // Read by the freeze, which refuses a chain-only workflow started from the
-  // terminal before it writes anything, and by no node: outside the hash, like
-  // `description`.
-  if (isPresent(doc.chain_only) && typeof doc.chain_only !== 'boolean') {
-    fail(errors, file, 'chain_only',
-      `chain_only is true or false, saying whether the workflow runs only as a step of a chain; ${describe(doc.chain_only)} is not`, null);
-  }
   // Read by whoever needs to know what the workflow does, and by no node:
   // outside the hash, like `description`. An explicit null is refused rather
   // than read as the default, since it says nothing an absent key would not.
@@ -2932,17 +2907,6 @@ function checkNodeShape(node, id, at, file, errors, { added = false } = {}) {
       `on is one of ${ON_VALUES.join(', ')}; ${describe(node.on)} is not${near ? ` — did you mean "${near}"?` : ''}`, id);
   }
 
-  // `provider -> dir`, on the *resolved* node: a check on the definition as
-  // authored never sees a provider an overlay tuned onto a node with no
-  // directory — a node with nowhere to dispatch to, and a choice with nothing
-  // to apply it to. Stated here because this is the one place that reads the
-  // node a run would actually execute.
-  if (node.provider !== undefined && node.provider !== null
-    && (typeof node.dir !== 'string' || node.dir === '')) {
-    fail(errors, file, `${at}.provider`,
-      'a provider may only be chosen for a node that carries dir: a node with no directory dispatches nowhere, '
-      + 'so there is nothing for the choice to apply to', id);
-  }
   if (node.type !== undefined && node.type !== 'gate') {
     fail(errors, file, `${at}.type`, `type is a closed enum whose only member is "gate"; "${node.type}" is not`, id);
     return;
@@ -3316,10 +3280,7 @@ function checkReference(node, id, at, file, errors, warnings, resolved, project)
   if (verdict.resolved) resolved.push({ node: id, target: node.uses, ...verdict.resolved });
   else if (verdict.warning) warnings.push(WARN.unresolved(id, node.uses));
   else fail(errors, file, `${at}.uses`, verdict.message, id);
-  // A node carrying `dir:` resolves its workflow in the member repository, so
-  // what this project's homes hold says nothing about what it will run.
-  const dispatched = typeof node.dir === 'string' && node.dir !== '';
-  if (verdict.notice && !dispatched && !warnings.includes(verdict.notice)) warnings.push(verdict.notice);
+  if (verdict.notice && !warnings.includes(verdict.notice)) warnings.push(verdict.notice);
 }
 
 /**
@@ -3378,17 +3339,9 @@ function describe(value) {
  *
  * Both are **warnings here, and only when the child definition resolves**. That
  * relaxation is not a courtesy: an unresolvable `workflow:` target already warns
- * rather than errors, and a validate-time error here would break exactly the
- * workspace chains this feature exists for. The unconditional refusal is the
- * run-time one, and it is what fails a node.
- *
- * A node carrying `dir:` is skipped: it dispatches into that directory and is
- * not a sub-run at all — the driver refuses one outright before a child is
- * created, and `checkSubrunStart` states that condition — and the
- * workflow it names is resolved in the member repository, not here, so holding
- * it against a local file of the same name would warn about a disagreement
- * that does not exist. The reserved-name check above it is not skipped, because
- * that one is a rule about what a `workflow:` node may declare, whatever runs it.
+ * rather than errors, so a validate-time error here would be stricter than the
+ * check it follows. The unconditional refusal is the run-time one, and it is
+ * what fails a node.
  */
 function checkSubrun(node, id, at, file, errors, warnings, project, children) {
   const uses = typeof node.uses === 'string' ? node.uses : '';
@@ -3405,7 +3358,6 @@ function checkSubrun(node, id, at, file, errors, warnings, project, children) {
     }
   }
 
-  if (typeof node.dir === 'string' && node.dir !== '') return;
   const found = locateWorkflow(uses.slice(WORKFLOW_SCHEME.length), project);
   if (found === null) return;
   const child = childInterface(found.base, children);
@@ -3522,17 +3474,17 @@ function checkWhenReference(operand, id, dotted, file, errors, scope) {
  * referencing node's `needs` closure — nothing else can have been produced by
  * the time the node runs, so nothing else can be interpolated into it.
  *
- * `with` is the bulk of it, but not the whole: `dir` reaches a file path. A
- * reference left unchecked in either interpolates to nothing at run time,
- * which is a silent wrong answer rather than a rejection. (`on` is not among
- * them: it is one of three words. Nor is `ask`: it is shown to the person as
- * written, so a reference there is refused by its own rule below.)
+ * Only `with` interpolates. A reference left unchecked there interpolates to
+ * nothing at run time, which is a silent wrong answer rather than a rejection.
+ * (`on` is not among them: it is one of three words. Nor is `ask`: it is shown
+ * to the person as written, so a reference there is refused by its own rule
+ * below.)
  *
  * A `${` that never closes is not a reference at all, so the pattern never
  * matches it and it used to pass as literal text — an author who wrote
  * `${inputs.version` meant a reference and got the characters.
  */
-const INTERPOLATED_KEYS = ['with', 'dir'];
+const INTERPOLATED_KEYS = ['with'];
 
 /**
  * A gate's `ask` reaches the person as written, so a `${…}` in it would show
@@ -3547,7 +3499,7 @@ function checkAskReference(node, id, at, file, errors) {
   if (node.type !== 'gate' || typeof node.ask !== 'string' || !node.ask.includes('${')) return;
   const ref = node.ask.match(/\$\{[^}]*\}/)?.[0] ?? node.ask;
   fail(errors, file, `${at}.ask`,
-    `ask is shown to the person as written, so ${ref} would reach them as those characters: word the question without it and have a node the gate needs name the value in its summary, which the gate brief shows beside the question; a reference belongs in with: or dir:`, id);
+    `ask is shown to the person as written, so ${ref} would reach them as those characters: word the question without it and have a node the gate needs name the value in its summary, which the gate brief shows beside the question; a reference belongs in with:`, id);
 }
 
 function checkInterpolations(node, id, at, file, errors, scope) {
@@ -3845,7 +3797,7 @@ function topological(nodes) {
  * conditional spelling holds for a year and then surprises whoever adds the
  * first empty block. The cost of this one is paid once, in the open: every
  * shipped definition re-hashes when the envelope lands, and so does every
- * workspace chain.
+ * project workflow.
  *
  * **The digest carries its `sha256:` prefix from here**, because this is the
  * only place one is produced and the state block that records it accepts no
@@ -3985,9 +3937,6 @@ function checkOps(body, file, prefix, errors) {
           if (!TUNABLE.includes(key)) {
             fail(errors, file, `${at}.${key}`, `only ${TUNABLE.join(', ')} may be tuned; "${key}" may not`, id);
           }
-        }
-        if (patch.provider !== undefined && !['claude', 'copilot'].includes(patch.provider)) {
-          fail(errors, file, `${at}.provider`, `"${patch.provider}" is not a known provider`, id);
         }
         if (patch.with !== undefined && !isMap(patch.with)) {
           fail(errors, file, `${at}.with`,

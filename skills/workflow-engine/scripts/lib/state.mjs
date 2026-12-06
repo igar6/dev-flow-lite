@@ -94,7 +94,7 @@ import * as dashboard from './dashboard.mjs';
 // `readDefinition` and `locateWorkflow` are imported rather than re-derived for
 // the reason `locateWorkflow` is exported at all: the prose resolved four homes
 // while the code tested one, and a second copy of that resolution rule here would
-// make a workspace eject invisible to the projection and decisive at run time.
+// make a project eject invisible to the projection and decisive at run time.
 import { KNOWN_VERSION, parseDefinition, readDefinition } from './definition.mjs';
 import { BUILT_IN_AGENTS, MORE_DETAILS_ID, TARGET_NAME, TARGET_REF, closedBy, downstreamOf, foldDefinition, guardOperands, guardReadsTask, locateWorkflow, nodeKindIn, plainContinueOf, resolve as resolveGraph, skipGuardAsks } from './graph.mjs';
 import { companionsOf, explainerOf, explainerOff, owedCompanions } from './companions.mjs';
@@ -117,16 +117,16 @@ import { FORM_PROPERTY, NOTE_PROPERTY, lowered } from './checkpoint.mjs';
 import { heldScopePath, scopeNotes, scopeProblems, scopeRefusalText } from './delivery-scope.mjs';
 import { projectRootOf, runPlace } from '../../../../lib/run-dirs.mjs';
 import { SHIPPED_HOST } from '../../../../lib/host.mjs';
-import { QUESTION_SETS, canAsk, driverFeatures, isDispatchedRun, isTerminalDriver, questionSets } from './driver.mjs';
+import { isTerminalDriver } from './driver.mjs';
 import { atClose, dueNext, heldApprovalBefore, renderedLabels, unmetNeeds, unreadGuard } from './gate-brief.mjs';
 // The display files, a projection of this write on the dashboard's terms. Like
 // `dashboard.mjs` it knows nothing of this module, which keeps the edge acyclic.
-import { DISPLAY_DIR, NEXT as NEXT_PANEL, SESSION_ID, hostSession, publishRun } from './display-files.mjs';
+import { DISPLAY_DIR, NEXT as NEXT_PANEL, SESSION_ID, publishRun } from './display-files.mjs';
 // The draw of a run's pages, after each write's commit; `pages.mjs` reads the
 // owed pages from this module, and the two only call into each other.
 import { drawRunPages, pagesOfRun } from './pages.mjs';
 import { RUN_ENDED } from './resume-check.mjs';
-// The write primitives are shared with the umbrella writer, so they live beside
+// The write primitives are kept at the plugin root, so they live beside
 // `hooks/` at the plugin root rather than in this skill's `scripts/lib/` — the
 // same depth as the reader above, and `build.sh` copies both unmodified. The
 // namespace form is deliberate: `canonical.stamp()` cannot be confused with the
@@ -231,8 +231,7 @@ const PATCH_KEYS = ['orchestrator', 'task', 'workflow', 'nodes', 'context', 'pha
  * gate that offers a revise, a gate whose continue options set its values — so
  * every other line keeps the bytes it always had.
  */
-const NODE_KEYS = ['kind', 'status', 'attempt', 'started', 'completed', 'needs', 'reruns', 'sets', 'on', 'values', 'answered_in',
-  'dir', 'provider', 'session'];
+const NODE_KEYS = ['kind', 'status', 'attempt', 'started', 'completed', 'needs', 'reruns', 'sets', 'on', 'values', 'answered_in'];
 
 /**
  * The node fields only this writer fills: `attempt` counts the revisions a
@@ -316,7 +315,7 @@ const ONGOING = new Set(['running', 'waiting', 'suspended']);
 
 /**
  * The node fields only this writer's clock may fill. A caller has no clock of
- * its own — a driven session has nothing to read one with — so a value it sends
+ * its own — a session has nothing to read one with — so a value it sends
  * is a time it already held, and the one it holds is usually the run's
  * `created`: every node then reads as having run for as long as the whole run.
  */
@@ -371,10 +370,8 @@ const REQUEST_PATH = /^gates\/[a-z0-9-]+\.request\.yml$/;
 
 /**
  * The marker's one optional key: the id of the session that suspended on the
- * gate, in the caller's own word. Written only on a cockpit or dispatch run
- * whose host names its session (`pendingMarker`), never as null or empty, and
- * cleared with the marker. It names who asked, not who drives: the driver's
- * `session` is a separate value this key never touches.
+ * gate, in the caller's own word. Never written as null or empty, and cleared
+ * with the marker; a marker an older run left is still read with it.
  */
 const PENDING_OPTIONAL_KEYS = ['asked_by_session'];
 
@@ -440,13 +437,9 @@ const PERSON_TEXT = Object.freeze({ text: true });
  * Everything else under `orchestrator:` replaces, and deliberately:
  *
  *   driver          A closed contract shape, written whole by the engine at
- *                   init and rewritten whole by the daemon; a child run's
- *                   freeze takes its `features` from the parent's
- *                   (`seedFeatures`). Merged, a write demoting a run to
- *                   `{kind: terminal}` would leave the
- *                   cockpit's `cwd` and `session` standing beside it — a
- *                   combination the state contract does not describe and no
- *                   writer meant.
+ *                   init. Merged, a write would leave keys of an earlier
+ *                   driver standing beside the new one — a combination the
+ *                   state contract does not describe and no writer meant.
  *   gate_pending    One contract-shaped value, validated whole before it is
  *                   emitted. Merged, a write clearing the marker would leave
  *                   the answered gate's `node` and `request` standing beside a
@@ -482,12 +475,12 @@ const MERGED_MAPS = new Set([
 ]);
 
 /**
- * The five context blocks the built-in workflows write. Any other workflow's
+ * The context block the built-in workflow writes. Any other workflow's
  * block is derived from its name (`contextBlockOf`), and the root accepts
  * exactly one, so which one a write means has to be derived rather than
  * assumed.
  */
-const CONTEXT_BLOCKS = ['task_context', 'research_context', 'design_context', 'performance_context', 'migration_context'];
+const CONTEXT_BLOCKS = ['task_context'];
 
 /** Every context block's name ends in this, built-in or derived. */
 const CONTEXT_SUFFIX = '_context';
@@ -502,12 +495,8 @@ const RESERVED_KEYS = new Set(['orchestrator', 'task', 'workflow', 'node_summari
 
 /** Built-in workflow name to context block, from before the block was derived. */
 const WORKFLOW_CONTEXT = {
-  research: 'research_context',
   development: 'task_context',
-  design: 'design_context',
-  'product-design': 'design_context',
   performance: 'performance_context',
-  migration: 'migration_context',
 };
 
 // ---------------------------------------------------------------------------
@@ -536,8 +525,7 @@ const WORKFLOW_CONTEXT = {
  * the autonomy policy it read (`policy-refused:…`), a gate it recorded skipped
  * that the skip-guard rule asks (`skip-guard-skipped:…`), provenance it
  * could not copy (`provenance-unusable:…`), or a child run's parent whose
- * autonomy ceiling or driver features it could not read
- * (`autonomy-ceiling-parent-unread:<run>`, `driver-features-parent-unread:<run>`)
+ * autonomy ceiling it could not read (`autonomy-ceiling-parent-unread:<run>`)
  * — each printed as its own `warning:` line.
  *
  * `notes` carries the reason for each writer-owned value the patch sent and
@@ -712,7 +700,7 @@ function bannerOf(state, text) {
   const first = nodes.length ? titleOf(titles, nodes[0]) : null;
   return {
     lines: [
-      `Maister run started: ${name}`,
+      `dev-flow-lite run started: ${name}`,
       `Task: ${folded !== '' ? folded : '(untitled)'}`,
       `Checkpoints: ${checkpoints}${gates ? ' where you decide' : ''}`,
       `Directory: ${runDir}`,
@@ -1431,14 +1419,14 @@ export const EXPLAINER_OFF = Object.freeze({
  * when it is to be written, and `{key, path, off}` with `off` the reason to
  * record when it is not — the run's
  * `html_output` is off, or the project's config turned it off — and null when
- * the node declares none, is a gate or a dispatch, or the definition cannot be
+ * the node declares none, is a gate, or the definition cannot be
  * read. `definition` is the folded document the run executes, when the caller
  * has already read it.
  */
 export function explainerState(doc, runDir, node, definition = undefined) {
   const folded = definition !== undefined ? definition : definitionOf(doc, runDir);
   const declared = isPlainObject(folded?.nodes) && isPlainObject(folded.nodes[node]) ? folded.nodes[node] : null;
-  if (declared === null || declared.type === 'gate' || (typeof declared.dir === 'string' && declared.dir !== '')) return null;
+  if (declared === null || declared.type === 'gate') return null;
   const explainer = explainerOf(declared);
   if (explainer === null) return null;
   if (!htmlOutput(doc)) return { ...explainer, off: EXPLAINER_OFF.html };
@@ -1716,7 +1704,6 @@ function apply(doc, patch, now, runDir, out, regress = null, host = null, moveBa
   orchestrator = narrowDelegation(doc, orchestrator, freezing, notes);
   if (freezing) {
     orchestrator = seedCeiling(orchestrator, policyNow, parentNow, writeWarnings);
-    orchestrator = seedFeatures(orchestrator, parentNow, writeWarnings);
     orchestrator = seedSubagents(orchestrator, patch.workflow, runDir, writeWarnings);
     orchestrator = seedProject(orchestrator, runDir, writeWarnings);
     orchestrator = seedWorkflowConfig(orchestrator, patch.workflow, runDir, writeWarnings);
@@ -1946,12 +1933,11 @@ function contextBlock(doc, patch) {
  * The context block a workflow name derives: `<name>_context`, the name's
  * dashes written as underscores.
  *
- * Every name a built-in run was ever recorded under keeps the block it had
- * before the rule was general. Two built-ins' blocks never shared their name's
- * stem — development's is `task_context`, product-design's `design_context` —
- * and a name whose stem already spelled one of the five (`task`, a
- * capitalised `Research`) was read as that block, so both stay ahead of the
- * general rule rather than being folded into it.
+ * The built-in keeps the block it had before the rule was general. Its block
+ * never shared its name's stem — development's is `task_context` — and a name
+ * whose stem already spelled it (`task`, a capitalised `Development`) was read
+ * as that block, so both stay ahead of the general rule rather than being
+ * folded into it.
  *
  * Any other name is held to the grammar's own character set, because it is
  * about to become a top-level YAML key and a run is frozen under the name its
@@ -2124,29 +2110,10 @@ function assertPending(value) {
 }
 
 /**
- * The pending marker a gate suspends with: `{node, request, since}`, plus
- * `asked_by_session` — the calling session's own id — on a run whose driver
- * suspends (`cockpit` or `dispatch`) when the host names its session. With no
- * id, or under any other driver, the key is left out, never written empty.
- * `doc` is the parsed state; its `driver.session` is read by nothing here and
- * written by nothing here.
- */
-export function pendingMarker({ node, since, doc, session = hostSession() }) {
-  const marker = { node, request: `gates/${node}${REQUEST_SUFFIX}`, since };
-  const driver = isPlainObject(doc?.orchestrator) ? doc.orchestrator.driver : null;
-  const kind = isPlainObject(driver) ? driver.kind : null;
-  if (SUSPENDING_KINDS.has(kind) && typeof session === 'string' && SESSION_ID.test(session)) {
-    marker.asked_by_session = session;
-  }
-  return marker;
-}
-
-/**
  * The child run's link back to its parent, validated whole before it is
  * emitted, and for the same reason the pending-marker check exists: the writer
  * would otherwise accept any shape under this key, and the first reader to
- * discover a malformed parent link is the cockpit, one repository away from the
- * defect.
+ * discover a malformed parent link is a later step, far from the defect.
  *
  * `{run, node}` and nothing else — exactly the two keys, both strings, `node`
  * spelled as any other node id, `run` the parent's repository-root-relative
@@ -2428,20 +2395,20 @@ function applyWorkflow(doc, workflow, now, changed, runDir, ignored, notes = [])
  *              `orchestrator.options.inputs` as this write leaves it — the
  *              patch's `orchestrator` keys are applied before this block, so a
  *              freeze that carries its inputs beside it is read with them.
- *   driver     a definition declaring `chain_only: true` is frozen only
- *              under a cockpit or dispatch driver, as this write leaves it: a
- *              chain-only workflow started from the terminal is refused here,
- *              before anything is written, so it never installs or opens a
- *              dashboard for a run that cannot go on.
+ *
+ * Before any of these, the driver: a run is driven only from the terminal, so
+ * a freeze whose driver, as this write leaves it, names any kind but
+ * `terminal` is refused before anything is written (`isTerminalDriver`).
  *
  * A resolved `needs` then replaces whatever the patch carried for that node, so
  * a caller that copied only the kinds still freezes the edges, and a gate that
  * offers a revise records where each revise option sends the run (`rerunsOf`).
- * A node that carries `dir:` records it the same way, as the definition spells
- * it, so the run's own state says which repository a node works in before it is
- * dispatched; a node without one records no `dir` at all.
  */
 function provenNodes(doc, workflow, runDir) {
+  if (!isTerminalDriver(currentState(doc))) {
+    throw new Refusal('state-freeze-driver',
+      'this copy of the plugin runs a workflow only from the terminal, so a run driven any other way cannot start. Nothing was written');
+  }
   const proof = provenGraph(workflow, runDir, { reread: false });
   if (!proof.graph) {
     throw new Refusal('state-freeze-unproven',
@@ -2449,7 +2416,7 @@ function provenNodes(doc, workflow, runDir) {
       + 'Run resolve with the --definition, --overlay and --profile the run was started with, and send its '
       + 'source, overlays, profile, graph_hash and name exactly as resolve printed them');
   }
-  const { graph, inputs, chainOnly } = proof;
+  const { graph, inputs } = proof;
 
   if (graph.name !== null && workflow.name !== graph.name) {
     throw new Refusal('state-freeze-name-mismatch',
@@ -2468,23 +2435,6 @@ function provenNodes(doc, workflow, runDir) {
   }
   for (const [id, entry] of Object.entries(nodes)) assertStatus(id, entry);
 
-  if (chainOnly && isTerminalDriver(currentState(doc))) {
-    throw new Refusal('state-freeze-chain-only',
-      `"${graph.name ?? workflow.name}" runs as a step of a chain started from maister cockpit; it can't be started from the terminal. `
-      + 'Nothing was written. Start the chain from maister cockpit; a run a chain dispatches records its driver in this same freeze');
-  }
-
-  // A node that hands its work to another repository makes the graph a chain,
-  // and only a driver that dispatches a chain can start one: the terminal
-  // session has no repository to hand the node to.
-  const handed = graph.nodes.filter(node => dirOf(node) !== null).map(node => node.id);
-  if (handed.length && isTerminalDriver(currentState(doc))) {
-    throw new Refusal('state-freeze-chain-only',
-      `"${graph.name ?? workflow.name}" hands ${handed.join(', ')} to another repository (dir:), which makes it a chain, `
-      + 'and a chain starts only under a driver that dispatches it; this run has no such driver. Nothing was written. '
-      + 'Name those nodes to the user and stop');
-  }
-
   const missing = missingInputs(doc, inputs);
   if (missing.length) {
     throw new Refusal('state-freeze-input-missing',
@@ -2497,21 +2447,14 @@ function provenNodes(doc, workflow, runDir) {
   const byId = new Map(graph.nodes.map(node => [node.id, node]));
   const filled = {};
   for (const [id, entry] of Object.entries(nodes)) {
-    const { attempt: _attempt, reruns: _reruns, sets: _sets, dir: _dir, ...sent } = entry;
+    const { attempt: _attempt, reruns: _reruns, sets: _sets, ...sent } = entry;
     filled[id] = { ...sent, needs: byId.get(id).needs };
-    const dir = dirOf(byId.get(id));
-    if (dir) filled[id].dir = dir;
     const reruns = rerunsOf(byId.get(id));
     if (reruns) filled[id].reruns = reruns;
     const sets = setsOf(byId.get(id));
     if (sets) filled[id].sets = sets;
   }
   return { entries: filled, graph };
-}
-
-/** A node's `dir:` as a non-empty string, or null when it carries none. */
-function dirOf(node) {
-  return typeof node?.dir === 'string' && node.dir !== '' ? node.dir : null;
 }
 
 /** One entry per resolved node, each `pending` under the first kind the graph allows it. */
@@ -2595,7 +2538,6 @@ export function provenGraph(workflow, runDir, { reread = true } = {}) {
       graph,
       inputs: isPlainObject(definition.doc.inputs) ? definition.doc.inputs : {},
       outputs: isPlainObject(definition.doc.outputs) ? definition.doc.outputs : {},
-      chainOnly: definition.doc.chain_only === true,
     };
   } catch (err) {
     return { reason: `its definition cannot be resolved (${err && err.message ? err.message : err})` };
@@ -2702,7 +2644,7 @@ function frozenDifferences(doc, workflow) {
   if (dropped.length) differences.push(`would drop the frozen node(s) ${dropped.join(', ')}`);
   const added = Object.keys(workflow.nodes).filter(id => !Object.hasOwn(recorded, id));
   if (added.length) differences.push(`adds the node(s) ${added.join(', ')}, which the frozen graph does not carry`);
-  // `needs`, `reruns`, `sets` and `dir` are carried forward like an omitted
+  // `needs`, `reruns` and `sets` are carried forward like an omitted
   // scalar: the freeze filled them from the resolved graph, so a retry
   // re-sending the same entries without them is still the same patch.
   const rewritten = Object.keys(workflow.nodes).filter(id => Object.hasOwn(recorded, id)
@@ -2711,7 +2653,6 @@ function frozenDifferences(doc, workflow) {
       needs: recorded[id]?.needs,
       reruns: recorded[id]?.reruns,
       sets: recorded[id]?.sets,
-      dir: recorded[id]?.dir,
       ...workflow.nodes[id],
     }, recorded[id]));
   if (rewritten.length) differences.push(`would rewrite the recorded entry of ${rewritten.join(', ')}`);
@@ -2819,14 +2760,6 @@ function applyNodes(doc, nodes, now, changed, ignored, graphOf, undeclared, regr
       delete supplied[field];
       ignored.push(`workflow.nodes.${id}.${field}`);
     }
-    // A `dir` the freeze recorded is the definition's and stays as frozen: a
-    // patch never moves a node to another repository. One that repeats it is
-    // simply dropped; one that differs is dropped and noted.
-    const frozenDir = dirOf(before);
-    if (frozenDir && Object.hasOwn(supplied, 'dir')) {
-      if (!sameValue(supplied.dir, frozenDir)) ignored.push(`workflow.nodes.${id}.dir`);
-      delete supplied.dir;
-    }
     const merged = resetting ? reset(before) : stamp(id, supplied, before, now, ignored);
     // Stamped as the `running` it was sent as, so a node started by this very
     // write keeps its start; then recorded as what its link means.
@@ -2846,11 +2779,9 @@ function applyNodes(doc, nodes, now, changed, ignored, graphOf, undeclared, regr
  * child"; a link written by hand beside `running` — or alone, onto the
  * `running` its start left — reads as a step still at work, so nothing holds
  * the parent and nothing releases it. The writer records what the link means.
- * A node that carries `dir:` hands its work to another repository and links
- * no child, so it is left as sent.
  */
 function linkedRunning(merged, before) {
-  if (before.kind !== 'workflow' || dirOf(before) || merged.status !== 'running') return false;
+  if (before.kind !== 'workflow' || merged.status !== 'running') return false;
   const { values } = merged;
   return isPlainObject(values) && RESERVED_VALUES.every(key => typeof values[key] === 'string' && values[key] !== '');
 }
@@ -3953,9 +3884,7 @@ function seedTaskKey(doc, graph, changed) {
 
 /**
  * A top-level run — one whose freeze carries no parent link — is frozen only
- * in a run folder: `.maister/tasks/<type>/<name>/`,
- * `.maister/umbrella/runs/<id>/` or a chain's own run under it,
- * `.maister/umbrella/runs/<id>/runs/<child>/`, under the project root. Every
+ * in a run folder: `.maister/tasks/<type>/<name>/` under the project root. Every
  * reader that lists runs looks there and nowhere else (`lib/run-dirs.mjs`'s `runPlace`), so a run frozen
  * at another depth is one nobody finds again, and the project root it would
  * read its configuration from is the wrong folder. Refused
@@ -3970,13 +3899,12 @@ function assertRunFolder(doc, patch, runDir) {
   if (place.legal) return;
   const root = place.shape === null ? null : place.root;
   const name = isPlainObject(patch.workflow) && typeof patch.workflow.name === 'string' && patch.workflow.name !== '' ? patch.workflow.name : null;
-  // migration's runs live under `migrations/`, as `subrun-path` names them.
-  const type = name === null ? '<type>' : name === 'migration' ? 'migrations' : name;
+  const type = name === null ? '<type>' : name;
   const own = path.basename(runDir);
   const folder = `.maister/tasks/${type}/${/^\d{4}-\d{2}-\d{2}-/.test(own) ? own : '<YYYY-MM-DD-slug>'}/`;
   throw new Refusal('state-run-folder-misplaced',
     `this run's state file is in ${runDir}, which is not a run folder: a top-level run lives at .maister/tasks/<type>/<YYYY-MM-DD-slug>/ `
-    + 'or .maister/umbrella/runs/<id>/ (a chain\'s own run in its runs/<child>/) under the project root. Nothing was written. '
+    + 'under the project root. Nothing was written. '
     + `Freeze it in ${root === null ? folder : path.join(root, ...folder.split('/'))}${root === null ? ' under the project root' : ''}; the freeze creates the folder`);
 }
 
@@ -3997,21 +3925,16 @@ function assertRunFolder(doc, patch, runDir) {
  * below it, except on Copilot, which is always `inline` with the reason
  * `COPILOT_REASON`: there every subagent level runs under a session of its
  * own, which a binding to the driver's session does not cover, so the runners
- * keep their loops in the main session. A cockpit or dispatch driver, which the freeze patch carries,
- * follows the same rule, its `source` naming the SDK release nesting was
- * checked under (`SDK_CHECKED`); the cockpit strips the depth variable from a
- * session's environment, so its depth is the host's own. A freeze naming no
+ * keep their loops in the main session. A freeze naming no
  * host records the host this build ships for (`SHIPPED_HOST`), which the
  * Copilot build switches to `copilot`.
  * No write after the freeze widens it (`narrowDelegation`).
  */
 function seedDelegation(orchestrator, host) {
-  const kind = isPlainObject(orchestrator) && isPlainObject(orchestrator.driver) ? orchestrator.driver.kind : undefined;
-  const driven = DRIVEN_VIA.has(kind);
   const on = host ?? SHIPPED_HOST;
   const { depth, source } = hostDepth(on);
   const nests = depth >= NESTED_DEPTH && on !== 'copilot';
-  const delegation = { mode: nests ? 'nested' : 'inline', depth, source: driven ? `${kind} driver: ${SDK_CHECKED} (${source})` : source };
+  const delegation = { mode: nests ? 'nested' : 'inline', depth, source };
   if (on === 'copilot') delegation.reason = COPILOT_REASON;
   const base = isPlainObject(orchestrator) ? orchestrator : {};
   const options = isPlainObject(base.options) ? base.options : {};
@@ -4045,9 +3968,6 @@ export function frozenOnCopilot(delegation) {
 
 /** The depth at which a subagent can dispatch subagents of its own. */
 const NESTED_DEPTH = 2;
-
-/** The SDK release a driven session's nesting was checked under: the runner reaches depth 2, and the plugin's hooks see it. */
-const SDK_CHECKED = 'SDK nesting checked at 0.3.285';
 
 /**
  * A patch's own `options.delegation`. The freeze records it from the host, so
@@ -4114,7 +4034,7 @@ function readParentState(parent, runDir) {
  * A child run is written only in the directory its parent recorded for it. The
  * parent's `workflow:` node names the child by `values.task_path` (sub-runs
  * reference, W3), and every reader that follows the link — the parent's own
- * adoption, a cockpit opening the child — goes to that path. A child state
+ * adoption, the dashboard opening the child — goes to that path. A child state
  * written anywhere else is one nobody will ever read, and its run is lost while
  * every write to it reports success. So a write to a run carrying a parent link
  * — the link the patch sends at the freeze, else the one the file already
@@ -4205,35 +4125,6 @@ function seedCeiling(orchestrator, policyNow, parentNow, writeWarnings) {
 }
 
 /**
- * The driver's features at a child run's freeze. A driver that is not the
- * terminal carries what its parent's carries: the child records the parent's
- * `driver.features`, narrowed to those the patch sends when it sends a list,
- * so a child never gains a feature its parent lacks. Without this a child
- * frozen under a cockpit that shows question sets would read as one that
- * cannot, and default every question its nodes ask. A parent that does not
- * carry question sets (`questionSets`) — the legacy dispatch kind among them —
- * passes on no `question-sets`, whatever it lists. An empty result leaves no
- * `features` key; an unreadable parent vouches for none and warns
- * `driver-features-parent-unread`. A terminal child, or a patch sending no
- * driver, is left as sent and never reads the parent. Returns the
- * orchestrator patch to apply.
- */
-function seedFeatures(orchestrator, parentNow, writeWarnings) {
-  if (!isPlainObject(orchestrator) || !Object.hasOwn(orchestrator, 'parent')) return orchestrator;
-  const driver = orchestrator.driver;
-  if (!isPlainObject(driver) || typeof driver.kind !== 'string' || driver.kind === 'terminal') return orchestrator;
-  const recorded = parentNow();
-  if (recorded === null) writeWarnings.push(`driver-features-parent-unread:${orchestrator.parent.run}`);
-  // A parent that does not carry question sets, whatever it lists, passes none on.
-  const inherited = recorded === null ? []
-    : driverFeatures({ orchestrator: recorded }).filter(each => each !== QUESTION_SETS || questionSets({ orchestrator: recorded }));
-  const sent = Array.isArray(driver.features) ? driverFeatures({ orchestrator }) : null;
-  const features = sent === null ? inherited : inherited.filter(each => sent.includes(each));
-  const { features: _sent, ...rest } = driver;
-  return { ...orchestrator, driver: features.length ? { ...rest, features } : rest };
-}
-
-/**
  * The autonomy ceiling after the freeze. A sent `options.ceiling` is compared
  * with the run's effective one — the recorded value, else the matching
  * policy's `default_ceiling`, else none — and kept only when it is narrower or
@@ -4277,11 +4168,6 @@ const isReference = value => isPlainObject(value) && namesPath(value.path);
  * names. The block's other keys are free-form.
  */
 const CONTEXT_SHAPES = {
-  research_reference: {
-    holds: isReference,
-    shape: 'a mapping that names the research task under `path` — {path, research_question}, with research_type, confidence_level and '
-      + 'local_copy beside them where the step records those',
-  },
   work_reference: {
     holds: isReference,
     shape: 'a mapping that names the context pack under `path`, as it was given — {path}',
@@ -4292,7 +4178,7 @@ const CONTEXT_SHAPES = {
   },
   design_reference: {
     holds: isPlainObject,
-    shape: 'a mapping — {source, product_design_path or quick_design_path, mockup_count, has_brief, has_decision, index_path}',
+    shape: 'a mapping — {source, mockup_count, has_brief, has_decision, index_path}',
   },
   architecture_decision: {
     holds: value => typeof value === 'string',
@@ -4497,7 +4383,7 @@ function applySummaries(doc, summaries, nodePatch, changed, runDir = null, graph
         // report of it (`answerEvidence`): a pick no person gave is the host's.
         const evidence = classing?.out?.evidence ?? null;
         const settled = evidence === null
-          ? runSettled(entry.decisions, via, prior)
+          ? entry.decisions
           : hostSettled(entry.decisions, prior, {
             evidence,
             needsApproval: item => classes() && approvalClassed(item, key, typedNow(), runDir, classing.policyNow),
@@ -4561,8 +4447,8 @@ function applySummaries(doc, summaries, nodePatch, changed, runDir = null, graph
 function refuseOutside(key, index, field, value, where) {
   throw new Refusal('state-summary-artifact-outside',
     `node_summaries.${key}.artifacts[${index}].${field} is ${JSON.stringify(value)}, which lies outside the task folder `
-    + `${where.taskPath}. Nothing was written. Name the file relative to the task folder (outputs/research-report.md, not `
-    + `${where.taskPath}/outputs/research-report.md), or leave it out of the summary: a file outside the task folder is not this run's artifact`);
+    + `${where.taskPath}. Nothing was written. Name the file relative to the task folder (outputs/report.md, not `
+    + `${where.taskPath}/outputs/report.md), or leave it out of the summary: a file outside the task folder is not this run's artifact`);
 }
 
 /**
@@ -4856,7 +4742,7 @@ function gateFamilyNotes(typed, ids, runDir, policyNow) {
  * A gate's answers, each with the words it was chosen by and who chose it. An
  * answer is recorded by option id; a reader that shows decisions by their text
  * found none in it, so every reader that dropped or mangled the id-only form —
- * an older dashboard, a cockpit — showed nothing where a person had decided.
+ * an older dashboard — showed nothing where a person had decided.
  * The option's label goes in `decision` and `by: operator` beside it, once, on
  * the way in; a field the caller already sent is kept.
  */
@@ -4990,7 +4876,6 @@ function foldQuestionAnswer(entry, node, runDir, held, attempt = 1, writeWarning
     ? { ...fold, decisions: fold.decisions.map(item => ({ ...item, round })) }
     : fold;
   const { answer: _answer, ...rest } = entry;
-  for (const item of folded.decisions) FOLDED_ANSWERS.add(item);
   const answered = new Set(folded.decisions.map(item => item.question_id));
   const base = Array.isArray(entry.decisions) ? entry.decisions : Array.isArray(held?.decisions) ? held.decisions : [];
   if (attempt === 1) {
@@ -5002,41 +4887,7 @@ function foldQuestionAnswer(entry, node, runDir, held, attempt = 1, writeWarning
     return decisionOf(item)?.by === 'operator' && given < attempt ? [{ ...item, attempt: given }] : [];
   });
   const again = folded.decisions.map(item => ({ ...item, attempt }));
-  for (const item of again) FOLDED_ANSWERS.add(item);
   return { ...rest, decisions: [...kept, ...again] };
-}
-
-/**
- * The decisions this process folded from a recorded answer block
- * (`foldQuestionAnswer`): a person's answers whatever provenance the block
- * carried, so `runSettled` never credits one to the run.
- */
-const FOLDED_ANSWERS = new WeakSet();
-
-/**
- * A task node's `decisions` with what the run settled itself credited to it.
- * Under a cockpit driver, or a legacy dispatch one, a person answers only through a recorded
- * answer — a question set's answer block, folded by the writer — so an item
- * credited to the operator, by its `by` or by the answer shape that reads as
- * one, that carries no person's name, no `via` and no `actor` came from no
- * person: it is recorded `by: run`, and `stampAnswers` then leaves it alone
- * instead of writing the operator's name onto a decision nobody gave. An
- * answer the writer folded is kept, and so is one sent again as `prior` holds
- * it; one carrying `on_behalf_of` names the person it was relayed for, and is
- * kept too. At the terminal an in-session answer arrives bare, so nothing is
- * judged.
- */
-function runSettled(decisions, via, prior = null) {
-  if (!DRIVEN_VIA.has(via) || !Array.isArray(decisions)) return decisions;
-  return decisions.map(item => {
-    if (!isPlainObject(item) || decisionOf(item)?.by !== 'operator') return item;
-    if (!isPlaceholderName(item.answered_by) || Object.hasOwn(item, 'via') || Object.hasOwn(item, 'actor')) return item;
-    if (FOLDED_ANSWERS.has(item) || isRecordedAnswer(item, prior)) return item;
-    // A relayed answer names the person it came from: it is theirs, not the run's.
-    if (Object.hasOwn(item, ON_BEHALF_OF) && item[ON_BEHALF_OF] !== null) return item;
-    const { answered_by: _answeredBy, ...rest } = item;
-    return { ...rest, by: 'run' };
-  });
 }
 
 /**
@@ -5134,24 +4985,16 @@ function approvalClassed(item, node, typed, runDir, policyNow) {
   return triage?.class === 'approve';
 }
 
-/** Is `item` a current operator answer `prior` already holds, sent again? */
-function isRecordedAnswer(item, prior) {
-  if (!Array.isArray(prior) || typeof item.question_id !== 'string') return false;
-  return prior.some(other => isPlainObject(other) && other.question_id === item.question_id
-    && decisionOf(other)?.by === 'operator' && !isEarlierAnswer(other, prior) && sameAnswer(other, item));
-}
-
 /**
  * The user's answers among `decisions`, each naming the person who gave it.
- * `answered_by` names a person — a cockpit with several operators shows it —
- * and a model left to write it wrote `user`, `operator` or its own guess, three
+ * `answered_by` names a person, and a model left to write it wrote `user`, `operator` or its own guess, three
  * spellings in one run. So the writer stamps it: an answer with no name, or a
  * placeholder, gets the operator's name (`operatorName`) and, when it says no
  * `via`, the way the run is driven (`answerVia`), since only an answer given in
- * session arrives without one. A name the answer carries — from a driver's
- * answer line — is kept, and so is a `via` it carries. An answer whose `via`
- * reads `terminal` once stamped is then credited to that person as its
- * `actor` (`withPersonActor`); one with no `via`, or a driver's, gains none,
+ * session arrives without one. A name the answer carries is kept, and so is a
+ * `via` it carries. An answer whose `via` reads `terminal` once stamped is
+ * then credited to that person as its `actor` (`withPersonActor`); one with
+ * no `via` gains none,
  * and a decision the run, an audit or a default settled is never touched.
  * An answer sent with its `answer` and `recommended` but no `as_recommended`
  * gains it too (`withAsRecommended`), so a brief counting the user's choices
@@ -5185,23 +5028,13 @@ function optionText(text) {
   return text.trim().replace(/\s*\(recommended\)$/i, '').toLowerCase();
 }
 
-/** The driven `via` values an answer given in session is stamped with; any other is `terminal`. */
-const DRIVEN_VIA = new Set(['cockpit', 'dispatch']);
-
 /**
- * How an answer given in this run's session reached it: `dispatch` in a
- * dispatched run (`isDispatchedRun`), whether its driver records the legacy
- * `kind: dispatch` or a cockpit with a `dispatch_id`; `cockpit` when a cockpit
- * drives the run directly; `terminal` when no driver is set or the driver is
- * the terminal. A dispatched run's answers say `dispatch` on either form, so a
- * reader of `via` reads one value for them across runs recorded both ways.
- * The one default for every answer the engine stamps, a revise's included.
+ * How an answer given in this run's session reached it: always `terminal`,
+ * since a run is driven only from the terminal. The one default for every
+ * answer the engine stamps, a revise's included.
  */
-export function answerVia(state) {
-  if (isDispatchedRun(state)) return 'dispatch';
-  const orchestrator = isPlainObject(state?.orchestrator) ? state.orchestrator : null;
-  const kind = isPlainObject(orchestrator?.driver) ? orchestrator.driver.kind : undefined;
-  return DRIVEN_VIA.has(kind) ? kind : 'terminal';
+export function answerVia() {
+  return 'terminal';
 }
 
 /**
@@ -5218,8 +5051,7 @@ export { ASK_RESULT, ASK_RESULT_USED };
  * What the run holds about who answered its last question, read from the
  * state before a write's patch lands; null when there is nothing to judge, and
  * the write takes every path it took before the hook existed. It is null
- * unless this is the Copilot build, the run directory is known, the run is
- * answered in session (`answerVia` is `terminal`), and the run holds a note
+ * unless this is the Copilot build, the run directory is known, and the run holds a note
  * (ASK_RESULT) or a retired one (ASK_RESULT_USED): a run the hook never
  * reported on has no evidence either way.
  *
@@ -5244,7 +5076,6 @@ export function answerEvidence(runDir, state) {
     if (err?.code !== 'ENOENT') text = '';
   }
   if (text === null && !fs.existsSync(path.join(runDir, ASK_RESULT_USED))) return null;
-  if (answerVia(state) !== 'terminal') return null;
   let note = null;
   try {
     note = text === null ? null : JSON.parse(text);
@@ -5780,7 +5611,7 @@ function classQuestions(entry, node, { recorded, typedNow, held, runDir, writeWa
     declaredIds: matches ? declaredQuestionIds(runDir === null ? null : definitionPathOf(typed, runDir), node) : [],
     clarificationIds: matches ? declaredClarificationIds(runDir === null ? null : definitionPathOf(typed, runDir), node) : [],
     settles: matches ? ceilingOf({ options: orchestrator.options, policy: loaded.policy })?.settles ?? null : null,
-    canAsk: canAsk(typed),
+    canAsk: true,
     attempt: attemptOf(own),
   });
   if (classed.faults.length) throw refuse(classed.faults.join('; '));
@@ -6165,7 +5996,7 @@ function settleNeeds(doc, nodes, before, runDir, now, out, graphOf) {
  *
  * It exists because a `direct:` step runs inline from its section, and a
  * session that judged the project small did the delegates' work itself: the
- * research came back from one source where the gatherers would have read six.
+ * the work came back from one source where the delegates would have read six.
  * The brief names the delegates and the closing patch it prints carries them,
  * so a step that dispatched them loses nothing; one that did not is refused
  * before anything lands, and told which agents to dispatch.
@@ -6215,7 +6046,7 @@ function assertDelegates(doc, before, runDir, graphOf) {
  * delivery-scope reference defines (`delivery-scope.mjs`).
  *
  * It exists because a design step wrote the scope's lists as maps keyed by
- * member name, the workspace manifest's shape, and nothing read the file until
+ * member name, and nothing read the file until
  * whatever planned the delivery refused it after the person had approved it.
  * Refused here, the step cannot close, so the gate after it cannot be asked;
  * every problem is one line naming the key and what to write instead.
@@ -6243,7 +6074,7 @@ function assertDeliveryScope(doc, before, runDir, graphOf, notes) {
   for (const id of completing) {
     const relative = heldScopePath({ graphNode: resolvedNode(graphOf(), id), briefEntry: brief?.[id] ?? null, absences: absences(id), runDir });
     if (relative === null) continue;
-    const problems = scopeProblems({ file: path.join(runDir, relative), projectRoot: projectRootOf(runDir) });
+    const problems = scopeProblems({ file: path.join(runDir, relative) });
     if (!problems.length) {
       notes.push(...scopeNotes({ file: path.join(runDir, relative) }).map(note => `${relative}: ${note}`));
       continue;
@@ -6387,7 +6218,6 @@ export function stopAnswered(doc, runDir, ended = null) {
  * produced.
  *
  * Skipped, because there is nothing this run could hold them to:
- * - a node carrying `dir:`, whose work lands in another repository;
  * - a `workflow:` node with no recorded `task_path`, whose child cannot be
  *   found — the artifact check already names its markdown as missing;
  * - a key the summary sanctions absent: the node said why it wrote nothing;
@@ -6431,7 +6261,6 @@ export function owedPages({ companions, nodes, ids, runDir, absences }) {
     const owed = owedCompanions(companions, id);
     if (!owed.length) continue;
     const node = Object.hasOwn(definitionNodes, id) && isPlainObject(definitionNodes[id]) ? definitionNodes[id] : {};
-    if (typeof node.dir === 'string' && node.dir !== '') continue;
     let base = runDir;
     let prefix = null;
     if (typeof node.uses === 'string' && node.uses.startsWith(WORKFLOW_SCHEME)) {
@@ -6904,21 +6733,11 @@ function approveHeld(doc, freshIds, graphOf, changed, runDir = null) {
 }
 
 /**
- * The driver kinds that ask a gate by suspending on a request rather than in
- * session: a cockpit, a dispatched run's included, and the legacy `dispatch`.
- */
-const SUSPENDING_KINDS = new Set(['cockpit', 'dispatch']);
-
-/**
  * A continue at `HELD_APPROVAL` approves only an answer someone could have
  * given. The checkpoint must be the run's current question (`heldApprovalCurrent`,
- * with what the run still owes and the checkpoint it may be raised before),
- * and a driver that asks by suspending must have carried it: its request,
- * `gates/held-approval.request.yml`, answered with that continue in this
- * round — its gate-index row still pending, closed by this write. Otherwise
- * the continue is refused `state-held-approval-not-askable` and the choices
- * stay held: under a driver that cannot carry the checkpoint, the run ends on
- * `run-held-unapproved`, never with a choice nobody approved.
+ * with what the run still owes and the checkpoint it may be raised before).
+ * Otherwise the continue is refused `state-held-approval-not-askable` and the
+ * choices stay held, never approved by nobody.
  */
 function assertHeldAskable(typed, runDir) {
   const { owed } = atClose({ doc: typed, runDir });
@@ -6930,29 +6749,6 @@ function assertHeldAskable(typed, runDir) {
       + `${blockers.length === 1 ? 'is' : 'are'} still owed, so nobody was asked to approve the held choices. Nothing was written. `
       + 'Finish what is owed, ask the checkpoint from its brief, and record the answer it is given');
   }
-  const kind = isPlainObject(typed.orchestrator?.driver) ? typed.orchestrator.driver.kind : undefined;
-  if (!SUSPENDING_KINDS.has(kind)) return;
-  let request = null;
-  try {
-    request = parseState(fs.readFileSync(path.join(runDir, 'gates', `${HELD_APPROVAL}${REQUEST_SUFFIX}`), 'utf8'));
-  } catch {
-    request = null;
-  }
-  const answered = isPlainObject(request?.answer) ? request.answer.option : request?.answer;
-  // Only this round's request counts: the one whose row in the gate index is
-  // still pending, which the write folding its answer closes (`closingRows`).
-  // A request left from an earlier round had its row closed then, before the
-  // choices now held were shown to anyone.
-  const current = closingRows(runDir).includes(HELD_APPROVAL);
-  if (answered === 'continue' && current) return;
-  const which = request === null ? 'was never written'
-    : answered !== 'continue' ? 'carries no continue'
-      : 'was answered in an earlier round: its row in the gate index is already closed';
-  throw new Refusal('state-held-approval-not-askable',
-    `this write records a continue at ${HELD_APPROVAL}, and this run's ${kind} driver asks a checkpoint through its request, `
-    + `which ${which}: nobody approved the held choices. Nothing was written. `
-    + 'Suspend on the checkpoint with gate-request and fold the answer it brings; where the driver cannot carry it, '
-    + 'publish the close-out graded failed, naming each held choice, and let run-complete refuse');
 }
 
 /**
@@ -7069,7 +6865,6 @@ function answerBehind(operand, nodes, graph, runDir) {
   const [, negated, owner, key] = match;
   const subrun = resolvedNode(graph, owner);
   if (typeof subrun?.uses !== 'string' || !subrun.uses.startsWith(WORKFLOW_SCHEME)) return null;
-  if (typeof subrun.dir === 'string' && subrun.dir !== '') return null;
   const recorded = Object.hasOwn(nodes, owner) && isPlainObject(nodes[owner]) ? nodes[owner] : {};
   const values = isPlainObject(recorded.values) ? recorded.values : {};
   const adopted = boolOf(Object.hasOwn(values, key) ? values[key] : undefined);
@@ -7253,9 +7048,7 @@ function assertBlockKey(key) {
 /**
  * Summary entries a session typed with a plain value YAML reads otherwise.
  *
- * A driven gate's answer is recorded with editor tools (`references/gates.md`
- * § *Driver-suspended mode — resume*), so its summary holds what the session
- * spelled. A plain value holding ": " — `headline: Approved: continue.` — is
+ * A gate's answer recorded with editor tools holds what the session spelled. A plain value holding ": " — `headline: Approved: continue.` — is
  * text to the shared reader and a nested mapping every YAML parser rejects, so
  * one hand-typed line leaves the whole file unreadable to them. Each entry
  * holding such a line is emitted again whole, from what the shared reader made

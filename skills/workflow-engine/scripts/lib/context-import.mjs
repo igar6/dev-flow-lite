@@ -4,7 +4,7 @@
  *
  * Why this module exists. A node that imports context — a research report, a
  * product brief and its mockups, an architecture document, a context pack —
- * used to copy it with a shell command. A driven session's permissions allow
+ * used to copy it with a shell command. A session's permissions may allow
  * the file tools inside the task directory and this engine's script, and not
  * an arbitrary shell copy, so the copy was refused and the node failed with it.
  * The file tools are no substitute: a mockup is often binary, and they write
@@ -28,27 +28,6 @@
  * directory is checked whole before anything is copied, so a refused one
  * leaves no part of itself in the run.
  *
- * One wider area is admitted: the workspace a member run belongs to. A run the
- * cockpit starts in a member of a workspace lives in that member's checkout,
- * or in a worktree under its `.worktrees/`, while every input it is handed —
- * the context pack, a research report, a design — lies under the workspace
- * root, which the session is already granted. So for a run the cockpit drives,
- * the workspace root is admitted beside the project, by the same rule: a link
- * out of it, or a directory holding one, is still skipped. A terminal run is
- * judged against its project alone, wherever it lies.
- *
- * The workspace is found on disk, never taken from a path a session gives or
- * records: it is the nearest directory above the project holding
- * `.maister/umbrella.yml`, and it counts only when that manifest declares a
- * member whose checkout is this project, or holds it directly under
- * `.worktrees/`, compared with links resolved. A member is a link to a
- * repository elsewhere as often as not, so a run reached by its real path
- * has no workspace above it; the cwd its driver records is then searched the
- * same way, and only when it is the project under another spelling. A member
- * path that is absolute or climbs with `..` declares nothing here. A
- * manifest a session could write itself lies inside its project or inside the
- * workspace already, so no state or argument widens the area further.
- *
  * It writes no state. Recording what was imported, and what a skipped source
  * means for the node, stays with the node's own `write-state`.
  *
@@ -65,15 +44,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { parse, isPlainObject } from './state-read.mjs';
 import { projectRootOf } from './state.mjs';
-import { readDefinition } from './definition.mjs';
-import { isTerminalDriver } from './driver.mjs';
 
 /** The run's own folders, written by the engine alone: never a destination. */
 const RESERVED = ['gates', 'display'];
-
-/** The workspace manifest, under the workspace root, and the folder a member's worktrees sit in. */
-const MANIFEST = ['.maister', 'umbrella.yml'];
-const WORKTREES = '.worktrees';
 
 /**
  * Copy `from` (a list of paths, each absolute or relative to the project root)
@@ -106,10 +79,7 @@ export function importContext({ state, to, from, as = null }) {
 
   const root = projectRootOf(runDir);
   const project = realOf(root);
-  const workspace = workspaceOf(doc, root, project);
-  const areas = workspace === null ? [project] : [project, workspace];
-  const reach = workspace === null ? 'the project' : 'the project and its workspace';
-  const admitted = workspace === null ? root : `${root} or the workspace it belongs to, ${workspace}`;
+  const areas = [project];
   const copied = [];
   const skipped = [];
   for (const given of from) {
@@ -127,7 +97,7 @@ export function importContext({ state, to, from, as = null }) {
     }
     if (outside !== null) {
       const through = outside.link === null ? '' : ` through the link ${outside.link}`;
-      skipped.push({ from: given, code: 'import-source-outside', message: `${given} reaches outside ${reach}${through} (read as ${outside.real}); import copies only from inside ${admitted}. Have the person copy the file into the project first, then import it from there.` });
+      skipped.push({ from: given, code: 'import-source-outside', message: `${given} reaches outside the project${through} (read as ${outside.real}); import copies only from inside ${root}. Have the person copy the file into the project first, then import it from there.` });
       continue;
     }
     const target = path.join(dir, as ?? path.basename(source));
@@ -161,7 +131,7 @@ function destinationOf(runDir, to) {
   }
   if (segments.length === 0 || RESERVED.includes(segments[0])) {
     return refuse('import-destination-reserved',
-      `--to=${to} is ${segments.length === 0 ? 'the run directory itself' : `under ${segments[0]}/, which the engine writes`}. Import into a folder of the run's own, such as analysis/research-context.`);
+      `--to=${to} is ${segments.length === 0 ? 'the run directory itself' : `under ${segments[0]}/, which the engine writes`}. Import into a folder of the run's own, such as analysis/architecture-context.`);
   }
   const dir = path.join(runDir, ...segments);
   if (!isWithin(realOf(dir), realOf(runDir))) {
@@ -188,57 +158,6 @@ function realOf(file) {
       at = parent;
     }
   }
-}
-
-/**
- * The real path of the workspace a run the cockpit drives belongs to, or null:
- * the nearest directory above `root` whose manifest declares `project` (the
- * real project root) as a member checkout or a worktree of one. `root` as the
- * run reached it is searched first, then the driver's recorded cwd when that
- * is the same directory spelled another way — the spelling through a member's
- * link. A terminal run belongs to no workspace here.
- */
-function workspaceOf(doc, root, project) {
-  if (isTerminalDriver(doc)) return null;
-  const spellings = [root];
-  const cwd = doc.orchestrator.driver.cwd;
-  if (typeof cwd === 'string' && path.isAbsolute(cwd) && realOf(cwd) === project) spellings.push(path.resolve(cwd));
-  for (const spelled of spellings) {
-    const found = manifestAbove(spelled, project);
-    if (found !== null) return found;
-  }
-  return null;
-}
-
-/**
- * The real path of the nearest directory above `spelled` holding a workspace
- * manifest, when that manifest declares `project`; null otherwise, the nearest
- * manifest deciding alone.
- */
-function manifestAbove(spelled, project) {
-  let at = path.resolve(spelled);
-  while (path.dirname(at) !== at) {
-    at = path.dirname(at);
-    const file = path.join(at, ...MANIFEST);
-    if (isFile(file)) return declares(at, readDefinition(file).doc, project) ? realOf(at) : null;
-  }
-  return null;
-}
-
-/**
- * Whether the manifest `doc`, read at `base`, declares a member whose checkout
- * is `project`, or holds it directly under its worktrees folder. A member's
- * path defaults to its name, as the dispatch envelope reads it; one that is
- * absolute or holds `..` is not inside the workspace and declares nothing.
- */
-function declares(base, doc, project) {
-  const members = isPlainObject(doc?.members) ? doc.members : {};
-  return Object.entries(members).some(([name, entry]) => {
-    const declared = isPlainObject(entry) && typeof entry.path === 'string' && entry.path !== '' ? entry.path : name;
-    if (path.isAbsolute(declared) || /^[a-zA-Z]:/.test(declared) || declared.split(/[\\/]+/).includes('..')) return false;
-    const checkout = path.join(base, declared);
-    return realOf(checkout) === project || realOf(path.join(checkout, WORKTREES)) === path.dirname(project);
-  });
 }
 
 /**
@@ -273,14 +192,6 @@ function outsideOf(source, areas) {
     return null;
   };
   return isDirectory(real) ? walk(real) : null;
-}
-
-function isFile(file) {
-  try {
-    return fs.statSync(file).isFile();
-  } catch {
-    return false;
-  }
 }
 
 function isDirectory(file) {

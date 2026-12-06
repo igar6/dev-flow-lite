@@ -32,11 +32,11 @@
  * their message carries the patch: `gate-brief-no-summary`,
  * `gate-brief-value-missing` and `gate-guard-false` (the gate's guard reads
  * false and neither the skip-guard rule nor a held choice asks it, so the
- * write records it skipped — refused in every form, and by `gate-request` too,
- * through `requestGuardRefusal`). Six name no write: `gate-brief-already-answered`
+ * write records it skipped — refused in every form, and through
+ * `requestGuardRefusal`). Six name no write: `gate-brief-already-answered`
  * (the gate is recorded `completed`, so it is never asked again — a gate the
  * project's config continued says so and names the node due next — refused in
- * every form, and by `gate-request` too), `gate-brief-unknown-node`,
+ * every form), `gate-brief-unknown-node`,
  * `gate-brief-not-a-gate` and `gate-brief-reask-not-revise` (the invocation is
  * wrong), `state-unreadable`, and
  * `gate-brief-no-graph` (the definition does not read, so the gate has no
@@ -77,8 +77,7 @@
  * arguments, so the session passes them rather than building a form. Both mark
  * the recommended label, keep every option's id, and add "More details" — the
  * request for the full brief, never an answer — while the tool has a slot free.
- * `--oneline` is the driven form a gate request carries, and it is the shape a
- * cockpit and a driver read: every line of the brief, `Recommended: <id>` and
+ * `--oneline` is the one-line form a gate request carries: every line of the brief, `Recommended: <id>` and
  * the `Run: … · Dashboard: …` line included, folded onto one line.
  *
  * The budget. A picker cuts a question off at about 2,000 characters, and what
@@ -86,16 +85,12 @@
  * inside `BUDGET`, trimming the summary, the fixes, the decisions and the risks with a
  * pointer to the dashboard — or to the state file, when the run has no
  * dashboard or its viewer is missing — and never its closing lines: `Next:`,
- * and in the driven form `Recommended:` and the run line. A summary drawn from
+ * and in the one-line form `Recommended:` and the run line. A summary drawn from
  * several nodes is trimmed node by node, each keeping its share, so no node the
  * gate closes is trimmed out of the brief whole.
  *
  * The guard evaluation and the ready-set simulation live here and nowhere else:
  * `walk` for a gate's `Next:` line, `atClose` for what a completed run still owes.
- * `umbrella/scripts/lib/envelope.mjs` re-resolves a frozen definition the same
- * way and is the pattern for it, never an import: the umbrella's drift is a
- * refusal and this module's is a degradation, and one shared helper would have to
- * carry both meanings.
  *
  * Held choices. A choice the writer held for a person's approval
  * (`outstandingHeld`) is listed on every form right after the summary, ahead
@@ -134,7 +129,6 @@ import { phaseOf } from './display-files.mjs';
 import { pageCurrent } from './pages.mjs';
 import { BY_CONFIG, artifactOf, classWords, currentAnswer, decisionOf, decisionText, fixOf, fixText, headlineOf as entryHeadline, isEarlierAnswer, isHostAnswer, riskOf, riskTagText, riskText } from './items.mjs';
 import { configContinueLine } from './workflow-config.mjs';
-import { questionSets } from './driver.mjs';
 import { areasProducer, loadAreas, relativePath, sketchFolder } from './decision-areas.mjs';
 import { ROUNDS_MAX, addressed, checkSet, questionCheckpoint, questionRequest, roundsAsked, setForm, sharedOpenings } from './question-set.mjs';
 
@@ -369,7 +363,7 @@ export function gateBrief({ state, node, form = 'plain', picker = 'rich', reask 
     for (const id of scopeHolders) {
       const relative = heldScopePath({ graphNode: byId.get(id), briefEntry: briefs?.[id] ?? null, absences: absences(id), runDir });
       if (relative === null) continue;
-      const problems = scopeProblems({ file: path.join(runDir, relative), projectRoot: projectRootOf(runDir) });
+      const problems = scopeProblems({ file: path.join(runDir, relative) });
       if (!problems.length) continue;
       return refuse('delivery-scope-invalid', scopeRefusalText([...problems,
         `--node=${node} cannot be asked while ${relative}, which ${id} wrote, breaks the delivery scope's shape. Nothing was written and nothing is asked: rewrite the file as each line above says, then run gate-brief again`]), warnings);
@@ -472,8 +466,8 @@ export function gateBrief({ state, node, form = 'plain', picker = 'rich', reask 
   // Several continues each name where they lead; one keeps the single line.
   const several = walks.size > 1;
 
-  // The driven form: one flow-safe line, the shape every driver and cockpit
-  // has always read, kept as the fallback beside the checkpoint.
+  // The one-line form: one flow-safe line, kept as the fallback beside the
+  // checkpoint.
   const onelineText = () => {
     const next = !walked ? [NEXT_UNKNOWN]
       : several ? [...walks].map(([id, each]) => nextLine(each, titles).replace(/^Next:/, `Next (${id}):`))
@@ -584,13 +578,9 @@ export function renderedLabels({ doc, runDir, node }) {
 }
 
 /**
- * The brief for a question set a running node asks inside itself: the
- * `kind: question` checkpoint, or the whole request a driver suspends on. Only
- * under a driver that carries question sets — anywhere else the node takes the
- * default its prose names — and only while the node is running, since a node
- * asks from inside its own work. The one exception is a dispatch: a node
- * carrying `dir:` waits while its worker runs elsewhere, and when the dispatch
- * closes out `partial` the waiting node asks what the close-out holds.
+ * The brief for a question set a running node asks inside itself, in the
+ * session's own question tool (`ask`), and only while the node is running,
+ * since a node asks from inside its own work.
  */
 function questionBrief({ doc, state, workflow, recorded, node, form, questions }) {
   const entry = entryOf(recorded, node);
@@ -598,20 +588,18 @@ function questionBrief({ doc, state, workflow, recorded, node, form, questions }
     return refuse('gate-brief-not-askable',
       `--node=${node} is a gate, and a gate is asked from its own brief: run the verb again without --patch-file. Nothing was written`);
   }
-  // Asked in session, a set needs no driver to carry it: `ask` renders it for
-  // the session's own question tool.
-  if (form !== 'ask' && !questionSets(doc)) {
-    const driver = isPlainObject(doc.orchestrator?.driver) ? doc.orchestrator.driver : {};
+  // A set is always asked in session: `ask` renders it for the session's own
+  // question tool, and no other form carries one.
+  if (form !== 'ask') {
     return refuse('gate-brief-questions-unsupported',
-      `this run's driver (${JSON.stringify(driver.kind ?? 'terminal')}) does not carry question sets: only a cockpit driver whose features list question-sets does. `
-      + 'Nothing was written. Ask in session when no driver is set; under any other driver take the default the node prose names and record it as a by: default decision');
+      'a question set is asked in session only. Nothing was written. Run the verb again with --ask and pass what it prints to the question tool');
   }
   const runDir = path.dirname(path.resolve(state));
   const current = reread(doc, workflow, runDir);
   const status = entry.status ?? 'pending';
-  if (status !== 'running' && !(status === 'waiting' && dispatched(current, node))) {
+  if (status !== 'running') {
     return refuse('gate-brief-not-askable',
-      `--node=${node} is ${JSON.stringify(status)}, and only a running node asks a question inside itself, or a waiting node carrying dir: whose dispatch closed out partial. Nothing was written. `
+      `--node=${node} is ${JSON.stringify(status)}, and only a running node asks a question inside itself. Nothing was written. `
       + 'Name the node that is asking; a node that has not started, or has ended, has nothing to ask');
   }
   const summaries = isPlainObject(doc.node_summaries) ? doc.node_summaries : {};
@@ -702,16 +690,6 @@ function questionBrief({ doc, state, workflow, recorded, node, form, questions }
   return { ok: true, request: questionRequest(checkpoint, round), panel, errors: [], warnings };
 }
 
-/**
- * Whether `node` is a dispatch in the run's resolved graph: a node carrying
- * `dir:`, read only while the definition still resolves to the frozen hash.
- */
-function dispatched({ graph, drift }, node) {
-  if (drift || !graph) return false;
-  const entry = (graph.nodes ?? []).find(each => each.id === node);
-  return typeof entry?.dir === 'string' && entry.dir !== '';
-}
-
 /** The reserved closing checkpoint's header, as every surface but the rich picker's chip shows it. */
 const HELD_HEADER = 'Held for approval';
 
@@ -758,8 +736,7 @@ const NOTHING_SINCE = 'Nothing recorded since the last checkpoint.';
 function heldApprovalBrief({ doc, state, workflow, recorded, form, picker, reask }) {
   if (!outstandingHeld(doc).length) {
     return refuse('gate-brief-nothing-held',
-      'Nothing is held for approval. Nothing was written. Publish the close-out when the run is dispatched, '
-      + 'write the closing patch and run run-complete');
+      'Nothing is held for approval. Nothing was written. Write the closing patch and run run-complete');
   }
   const runDir = path.dirname(path.resolve(state));
   const { owed } = atClose({ doc, runDir });
@@ -1649,9 +1626,9 @@ function guardSkip({ doc, recorded, node, current }) {
 }
 
 /**
- * The `gate-guard-false` refusal for the gate a driven request names, or null:
- * `gate-request` refuses what `gate-brief` refuses, so no request is written
- * for a gate its guard skips. A state that cannot be read, a node the run does
+ * The `gate-guard-false` refusal for the gate a request names, or null: a
+ * request is refused what `gate-brief` refuses, so none is written for a gate
+ * its guard skips. A state that cannot be read, a node the run does
  * not record and the closing checkpoint are left to the verb's own checks.
  */
 export function requestGuardRefusal({ state, node }) {
@@ -1932,7 +1909,7 @@ const KEEPS_MAX = 3;
 
 /**
  * The checkpoint: everything a surface shows at this gate, as one object.
- * Every renderer — both pickers, the driven request, a cockpit card — projects
+ * Every renderer — both pickers, the request, the panel — projects
  * from it, so what the operator is shown is decided here once.
  *
  * Field order is the contract's: identity, the ask, what was done and what
@@ -3600,8 +3577,7 @@ function toSentence(text, max, where) {
 }
 
 /**
- * How each form draws and trims. The driven form is the shape a cockpit and a
- * driver have always read and is kept as it was: every list item whole, the stop
+ * How each form draws and trims. The one-line form is kept as it was: every list item whole, the stop
  * risk moved first only when trimming starts, and each cut counted. The plain
  * form shows at most `LIST_CAP` of each list, each item by its headline, with
  * the stop risk always first, and says where the rest is.

@@ -355,6 +355,9 @@ body.fam { margin:0; min-height:100vh; }
 .fam .fs-tocfold > summary { list-style:none; cursor:pointer; }
 .fam .fs-tocfold > summary::-webkit-details-marker { display:none; }
 .fam .fs-tocfold > .foldbody a.row { color:var(--text); }
+.fam .fs-details { margin:18px 0 0; }
+.fam .fs-details > summary { list-style:none; cursor:pointer; }
+.fam .fs-details > summary::-webkit-details-marker { display:none; }
 .fam .doc-flow ul, .fam .doc-flow ol { margin:0; padding-left:18px; }
 .fam .doc-flow li > ul, .fam .doc-flow li > ol { margin-top:2px; }
 .fam .md-tasks { list-style:none; padding-left:0; }

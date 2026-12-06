@@ -51,13 +51,12 @@ Choose which roles to activate from the pool. Each role is a distinct analysis c
 | **Code Analysis** | Analyze code structure, patterns, execution flow | When understanding existing behavior matters |
 | **Context Discovery** | Find tests, consumers, dependencies | When understanding impact/coverage matters |
 | **Pattern Mining** | Find similar implementations as templates | New features following existing patterns |
-| **Migration Target** | Analyze target technology/compatibility | Migrations comparing current vs target |
 
 **Decision signals:**
 - **Specificity** (exact files mentioned → fewer agents)
 - **Scope breadth** (multiple domains → more agents)
 - **Uncertainty** (unclear location → more agents)
-- **Task type** (bugs tend focused, features broad, migrations broadest)
+- **Task type** (bugs tend focused, features broad, large rewrites broadest)
 
 **Examples:**
 
@@ -68,7 +67,7 @@ Choose which roles to activate from the pool. Each role is a distinct analysis c
 | "Fix login timeout" | File Discovery + Code Analysis (combined), Context Discovery | 2 |
 | "Add OAuth authentication system" | File Discovery, Code Analysis, Context Discovery | 3 |
 | "Add export feature similar to import" | File Discovery, Code Analysis, Pattern Mining | 3 |
-| "Migrate from REST to GraphQL" | File Discovery, Code Analysis, Context Discovery, Migration Target | 4 |
+| "Move the API from REST to GraphQL" | File Discovery, Code Analysis, Context Discovery, Pattern Mining | 4 |
 
 When selecting fewer agents, merge related concerns into a single prompt — don't drop concerns.
 
@@ -86,7 +85,6 @@ Print the template for each selected role before launching — the templates hol
 | Code Analysis | `skills/codebase-analyzer/references/code-analysis.md § <task type>` |
 | Context Discovery | `skills/codebase-analyzer/references/context-discovery.md § <task type>` |
 | Pattern Mining | `skills/codebase-analyzer/references/pattern-mining.md § Pattern Mining` |
-| Migration Target | `skills/codebase-analyzer/references/migration-target.md § Migration Target` |
 
 If combining roles into one agent, also print the merging guidance: `--at="skills/codebase-analyzer/references/combined.md § Merging Principles"` and `--at="skills/codebase-analyzer/references/combined.md § Example"`.
 
@@ -109,11 +107,11 @@ run for a permission prompt.
 
 ### Step 4: Delegate Report Generation
 
-After all Explore agents complete, delegate to `codebase-analysis-reporter` subagent via Task tool, with the model and effort a fresh `node ${CLAUDE_PLUGIN_ROOT}/skills/workflow-engine/scripts/workflow.mjs dispatch-model --agent=maister:codebase-analysis-reporter --host=claude` prints (with the same `--state` and `--node` inside a run):
+After all Explore agents complete, delegate to `codebase-analysis-reporter` subagent via Task tool, with the model and effort a fresh `node ${CLAUDE_PLUGIN_ROOT}/skills/workflow-engine/scripts/workflow.mjs dispatch-model --agent=dev-flow-lite:codebase-analysis-reporter --host=claude` prints (with the same `--state` and `--node` inside a run):
 
 ```
 Task tool:
-  subagent_type: "maister:codebase-analysis-reporter"
+  subagent_type: "dev-flow-lite:codebase-analysis-reporter"
   description: "Merge findings into analysis report"
   prompt: |
     You are the codebase-analysis-reporter. Merge these raw findings into a structured analysis report.
@@ -146,9 +144,9 @@ Pass through the subagent's structured output, its `headline` unchanged:
 
 ```yaml
 status: success|partial|failed
-headline: "[...]"   # the reporter's headline, relayed: one sentence, at most 220 characters
+headline: "[...]"   # the reporter's headline, relayed: one short sentence, at most 120 characters
 report_path: analysis/[artifact_name]
-summary: "[1-2 sentence summary]"
+summary: "[2–3 plain sentences]"
 files_found: [count]
 complexity: simple|moderate|complex
 risk_level: low|low-medium|medium|medium-high|high
@@ -169,5 +167,3 @@ risk_level: low|low-medium|medium|medium-high|high
 | Workflow | Node | artifact_name |
 |-------------|-------|---------------|
 | development | `codebase-analysis` | `codebase-analysis.md` (default) |
-| migration | `current-state-analysis` | `current-state-analysis.md` |
-| performance | `codebase-analysis` | `codebase-analysis.md` (default) |

@@ -99,7 +99,7 @@ export type DisplayRow = {
 
 declare module 'claude-code' {
   interface PluginState {
-    maister: {
+    'dev-flow-lite': {
       panel: DisplayPanel | null;
       run: DisplayStatus | null;
       now: number | null;

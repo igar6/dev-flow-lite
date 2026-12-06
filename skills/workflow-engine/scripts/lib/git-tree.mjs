@@ -2,7 +2,7 @@
  * The engine's git reads: the commit a run starts from, and the trees a
  * verification cycle reviews.
  *
- * Why this module exists. Maister commits only when a run is finalized, so
+ * Why this module exists. dev-flow-lite commits only when a run is finalized, so
  * what a run changed is the distance from the commit it was frozen on to the
  * working tree, untracked files included. Each verification reviewer used to
  * work that out with its own `git diff` and `git log`, differently every time.
@@ -218,7 +218,7 @@ export function snapshot(repo, base, { timeout = SNAPSHOT_TIMEOUT_MS } = {}) {
   const left = () => Math.max(1, deadline - Date.now());
   let dir = null;
   try {
-    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'maister-snapshot-'));
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dev-flow-lite-snapshot-'));
     const env = { GIT_INDEX_FILE: path.join(dir, 'index') };
     const seeded = git(repo.top, ['read-tree', base], { env, timeout: left() });
     if (!seeded.ok) return seeded;

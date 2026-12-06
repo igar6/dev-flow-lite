@@ -13,8 +13,8 @@ Every `node_summaries.<node>` entry uses this base shape (a workflow's guide may
 ```yaml
 node_summaries:
   <node>:
-    headline: null       # one sentence (≤ 220 chars) for the stretch a gate closes; on the node the gate needs; a gate shows it as Done
-    summary: null        # 1-2 sentence prose summary; the top findings go here, never in risks; a gate shows it whole as Found
+    headline: null       # one short sentence (≤ 120 chars) for the stretch a gate closes; on the node the gate needs; a gate shows it as Done
+    summary: null        # 2–3 plain sentences; the top findings go here, never in risks; a gate shows it whole as Found
     decisions: []        # [{decision, by, rationale?, question_id?, chosen?}] — by: run | audit | default | operator; a by: run item always carries its rationale; chosen: the ids of the options an answer chose
     fixes_applied: []    # [{finding, change, requirement?}] — what the phase fixed without asking; requirement: the id(s) of the specification requirement the fix changed
     risks: []            # [{risk, tag, change?, step?, option?, note?}] — tag: open | tradeoff | followup | stop | resolved | later (with step); option and note on an open one
@@ -29,8 +29,8 @@ Empty lists are fine when a step produced none.
 ## Who settled a decision
 
 **Who settled a decision** is its `by`: `run` for what the phase settled without asking, `audit`
-for what a spec audit or the verification reviews settled, `default` for a question a driven run
-did not ask (`references/in-node-questions.md` § *When nobody can be asked*), and `operator` for
+for what a spec audit or the verification reviews settled, `default` for a question nobody was
+asked (`references/in-node-questions.md` § *When nobody can be asked*), and `operator` for
 a person's answer — recorded with the question it answered, never credited to anyone else; the
 writer stamps who answered (`answered_by`, `via`). A folded answer also carries `chosen`, the ids of the options chosen as a list (one id for a single choice), beside its `answer`, and leaves it out when the answer was the person's own words; the key is never `option`, which on a decision means a checkpoint's answer. A phase's `decisions` hold only what that
 phase settled: an earlier phase's decision or answer, whoever gave it and however reworded, is
@@ -183,8 +183,8 @@ work done outside a run record nothing.
 
 `summary`, `decisions` and `risks` are read by the operator, at a gate and on the dashboard, so
 write them in the operator's words: what was found and what it means, never a state key, a value
-name, an internal flag or a slug used as a label ("no UI work, so no mockups" — not "ui_heavy
-false, mockups off"). List decisions and risks most important first, and lead each with a short
+name, an internal flag, a line number, a code name or a slug used as a label ("no UI work, so no mockups" — not "ui_heavy
+false, mockups off"); detail goes in the linked files. List decisions and risks most important first, and lead each with a short
 sentence that stands on its own: a gate question shows the first three of each by that sentence
 alone, and the dashboard shows the whole item. A risk that waits on a choice speaks to whoever
 reads the gate and names no role as the one who decides (engine § *Speaking to the user*).

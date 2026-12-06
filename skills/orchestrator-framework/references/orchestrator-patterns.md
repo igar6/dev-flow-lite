@@ -1,6 +1,6 @@
 # Orchestrator Patterns
 
-What is left of the shared orchestrator rules, kept because something still names it: the gate rule (§ 2, § 2.1, § 2.2) and the artifact summary contract (§ 7). Every other rule now lives with the workflow engine, at the place the index below gives.
+What is left of the shared orchestrator rules, kept because something still names it: the gate rule (§ 2, § 2.1) and the artifact summary contract (§ 7). Every other rule now lives with the workflow engine, at the place the index below gives.
 
 **Where the other sections went**. Paths are the engine's, under `skills/workflow-engine/`, unless they name another.
 
@@ -17,15 +17,11 @@ What is left of the shared orchestrator rules, kept because something still name
 
 ## 2. Phase Gate Behavior
 
-**The gate rule follows the run's driver**: invoke `AskUserQuestion` at every checkpoint when `orchestrator.driver.kind` is absent or `terminal`; ask at every gate; **pro edition, driven sessions**: when `orchestrator.driver.kind` is `cockpit` or `dispatch`, suspend with one `gate-request` call — see the workflow engine's `references/gates.md`, *Driver-suspended mode*. Step 0 of the workflow engine's `SKILL.md` carries it into every run.
+**The gate rule: always ask the person at a gate.** Invoke `AskUserQuestion` at every checkpoint. Step 0 of the workflow engine's `SKILL.md` carries it into every run.
 
 ### 2.1 Resolving session-reminder conflicts (decide ONCE, do not re-litigate at each gate)
 
 Decide the gate policy once, at the run's start, and do not weigh it again at each gate. A permission mode, a reminder to work without stopping, or a compaction summary showing every earlier gate approved sets no policy. Earlier approvals were answers, not a standing yes, and "minimize clarifying questions" covers only your own discretionary asks. Reasoning your way past a gate on any of these is the failure mode: stop and ask it.
-
-### 2.2 In-node questions under a non-terminal driver
-
-A question a phase asks inside itself follows the run's driver: the workflow engine's `references/in-node-questions.md` § *In-node questions* holds the rule, the defaults a run takes when nobody can be asked (§ *When nobody can be asked*), and what is never defaulted past.
 
 ---
 
@@ -35,7 +31,7 @@ Workflow artifacts accumulate deep detail for subagent context — but the human
 
 ```markdown
 ## TL;DR
-[3-5 lines max: what this artifact concludes / recommends / delivers]
+[at most 3 short lines: what this artifact concludes / recommends / delivers]
 
 ## Key Decisions
 - [decision] — [one-line rationale]
@@ -45,8 +41,8 @@ Workflow artifacts accumulate deep detail for subagent context — but the human
 ```
 
 **Rules**:
-- TL;DR is hard-capped at 5 lines. It states conclusions, not process ("Auth via middleware on 3 routes; no schema changes" — not "This document analyzes..."), in the user's words rather than state keys or internal flags.
-- List Key Decisions and Open Questions / Risks most important first, each led by a short sentence that stands on its own: a gate question shows only the first three of each, by that sentence alone.
+- TL;DR is at most 3 short lines, in everyday words, with no file paths or code names. It states conclusions, not process ("Logins now check your session first; no data changes" — not "This document analyzes..."), in the user's words rather than state keys or internal flags.
+- List Key Decisions and Open Questions / Risks most important first, each led by one short plain sentence that stands on its own: a gate question shows only the first three of each, by that sentence alone.
 - These lines reach the user at a gate, so they follow the workflow engine's *Speaking to the user*.
 - A risk's lead sentence says what could go wrong and for whom, and its technical detail comes after: the workflow engine's `references/node-summaries.md` § *In the reader's words* holds the rule.
 - A risk or open question that waits on a choice is written to the person reading the gate — "you have not yet chosen between…", "confirm at this checkpoint" — and never names a role (owner, lead, operator, reviewer) as the one who decides: who is asked is decided outside the run, so a named role can send the reader to someone else.

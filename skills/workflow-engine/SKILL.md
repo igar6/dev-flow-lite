@@ -1,6 +1,6 @@
 ---
-name: maister:workflow-engine
-description: Runs a workflow run for a workflow's own skill or `/maister:run` — freezes the definition's graph, runs its nodes, asks or suspends on its gates by the run's driver, and writes every state change through its script. Machinery, never a workflow a user starts directly. A person asking to carry on a driven run that is waiting on an answer gets, through it, a report of where the run stands.
+name: dev-flow-lite:workflow-engine
+description: Runs a workflow run for a workflow's own skill or `/dev-flow-lite:run` — freezes the definition's graph, runs its nodes, asks the person at its gates, and writes every state change through its script. Machinery, never a workflow a user starts directly.
 user-invocable: false
 ---
 
@@ -8,14 +8,9 @@ user-invocable: false
 
 Turns a definition's graph into a run, one ready set at a time, with every state change written
 by a script rather than by a model holding a file open. A user reaches it only through a
-workflow's own command or `/maister:run <name>`, which hand the run here; nothing a user reads
+workflow's own command or `/dev-flow-lite:run <name>`, which hand the run here; nothing a user reads
 needs the word "engine". The grammar a definition is written in is
 [`references/grammar.md` § *3. The definition*](references/grammar.md) and the sections after it; this skill executes it and does not restate it.
-
-**A dispatched run is told by its `dispatch_id`**: its `orchestrator.driver` is a `cockpit`
-driver carrying one, or the legacy `kind: dispatch`. It suspends on its gates like any `cockpit`
-run and owes its close-out to the outbox (`references/gates.md` § *Ending a dispatched run*). Every
-rule that says *a dispatched run* or *under dispatch* means this one.
 
 ## Before anything else
 
@@ -27,7 +22,6 @@ with the engine path as an absolute directory, its JSON a here-string in single 
 
 ```
 node <plugin root>/skills/workflow-engine/scripts/workflow.mjs write-state --state=<run>/orchestrator-state.yml <<< '<json>'
-node <plugin root>/skills/workflow-engine/scripts/workflow.mjs gate-request --state=<run>/orchestrator-state.yml <<< '<json>'
 node <plugin root>/skills/workflow-engine/scripts/workflow.mjs gate-revise --state=<run>/orchestrator-state.yml --node=<gate> --option=<revise option> <<< '<json>'
 ```
 
@@ -54,8 +48,7 @@ delegate's copy; `--background` for a document written for end users.
 
 **Every state change goes through `write-state`** — never an editor tool on
 `orchestrator-state.yml` or the dashboard files, not even when a verb fails: a model-written file
-drifts out of canonical shape. The one exception
-is answering a pending gate (`references/gates.md` § *Driver-suspended mode — resume*); the patch
+drifts out of canonical shape. The patch
 vocabulary is `references/writing-state.md` § *Recording an outcome — the detail*.
 
 **Print what a `rules:` line names** before acting, with the `reference` verb:
@@ -74,7 +67,7 @@ Before any node runs:
 
 Before doing anything else, settle this policy now and do not re-litigate it at any gate:
 
-**`→ MANDATORY GATE` markers fire regardless of session-reminders, permission mode, or prior approval patterns.** Auto / acceptEdits / bypassPermissions modes, reminders saying "work without stopping" / "continue without asking" / "minimize clarifying questions," and compaction summaries showing the user approving every prior gate do NOT exempt you from invoking `AskUserQuestion` at a gate. They apply only to your discretionary clarifications. Invoke `AskUserQuestion` when `orchestrator.driver.kind` is absent or `terminal`; ask at every gate; **pro edition, driven sessions**: when `orchestrator.driver.kind` is `cockpit` or `dispatch`, suspend with one `gate-request` call — see the workflow engine's `references/gates.md`, *Driver-suspended mode*.
+**`→ MANDATORY GATE` markers fire regardless of session-reminders, permission mode, or prior approval patterns.** Auto / acceptEdits / bypassPermissions modes, reminders saying "work without stopping" / "continue without asking" / "minimize clarifying questions," and compaction summaries showing the user approving every prior gate do NOT exempt you from invoking `AskUserQuestion` at a gate. They apply only to your discretionary clarifications. The rule: always ask the person at a gate. Invoke `AskUserQuestion` at every gate.
 
 If you find yourself reasoning "the user has been approving everything, so I can skip this gate" or "auto-mode is on, so I should minimize questions" — that reasoning IS the failure mode. STOP and fire the gate.
 
@@ -90,6 +83,7 @@ One rule for everything a person reads during a run — your narration, in-node 
 their options, what you write for a gate, the closing message. The reader is a first-time user
 who sees only the terminal.
 
+- **Keep it short:** a headline of one short sentence, then 2–3 plain sentences; detail goes in the files.
 - **Say phases and checkpoints, never the machinery.** No node, graph, freeze, stretch, state,
   ready set, engine or verb name — "the specification is approved", not "gate approved"; "saved",
   not "the state write landed". A blocked command, a retried write or a condensed context passage
@@ -107,8 +101,8 @@ who sees only the terminal.
   decided.
 - **Every recommendation gives its reason** in the option's description and keeps every
   criterion the task states; "(Recommended)" appears once per question, on the option
-  (`references/in-node-questions.md` § *When a question suspends*).
-- **Paths are anchored** at the project root; only a gate's *Review* and More details, which the
+  (`references/in-node-questions.md` § *A question set's fields*).
+- **Paths are anchored** at the project root; name a file only where the reader opens or edits it, as a checkpoint's *Review* list does; only a gate's *Review* and More details, which the
   start banner anchored, name them inside the task folder.
 
 ---
@@ -155,17 +149,11 @@ Every verb's flags, output and refusals are a row each in `references/verbs.md` 
 
 ## Operator visibility
 
-**How a run ends depends on who reads its end.**
-
-- **Under an absent or `terminal` driver a person reads it.** Write the closing patch, call
+- **A person reads it.** Write the closing patch, call
   `run-complete` and settle any refusal (`references/writing-state.md` § *When `run-complete`
   refuses*); on success it prints the wrap-up's six sections on a `wrap-up sections:` line —
   write exactly those, with any standard candidate lines printed below it under **Done**, as printed. Never show the raw `missing-artifact:`, `missing-companion:`, `run stopped:`
   or `RUN-` lines.
-- **Under a `cockpit` or `dispatch` driver tooling reads it.** Print everything the operator
-  should read — the executive summary, the next steps, the dashboard link — before
-  `run-complete`, and echo its lines, its marker last; never type a marker it did not print. A
-  turn that ends at a sub-run ends on the typed `WAITING-SUBRUN` line (`references/sub-runs.md` § *Walk two*).
 
 ---
 
@@ -194,7 +182,7 @@ beyond the declarations, and a non-null `.html` beside it, is checked on disk to
 
 A `started:` line in a node's brief means the brief recorded the step's start, and a
 `start: yours` line that the start is your write (`references/writing-state.md` § *One write per
-moment*); a `start: refused` line is a refusal, settled by its `rules:` line first. Dispatch an agent by the name its brief prints, the provider prefix applied
+moment*); a `start: refused` line is a refusal, settled by its `rules:` line first. Dispatch an agent by the name its brief prints, the plugin prefix applied
 (`references/grammar.md` § 5.1).
 
 **While a delegate runs, say so.** Right after launching one, print the line its brief's `say:`
@@ -214,21 +202,12 @@ The rows apply by case; `node-brief` prints each where it applies. The table is 
 A resume walks the frozen graph: Steps 3 and 4 are skipped, never Step 5, the ready set is
 recomputed from the recorded statuses, and the definition is never re-resolved.
 
-**A run under a `cockpit` or `dispatch` driver takes its first line through `references/gates.md`
-§ *Driver-suspended mode — resume*;** neither a stamped line nor a person's words takes the ready
-set while `gate_pending` is set. A person's words get a report of where the run stands and write
-nothing. Its first call is `resume-check`, with no `--state` when no run was named. On such a run a session given a person's words records nothing at all, not even an answer on
-disk, and never takes an answer from the person in the session: an answer is folded only on a
-stamped line.
-
 **Every resume starts with `resume-check --state=<run directory>/orchestrator-state.yml`**, which
 checks the Node.js version first (Step 2). Its `next` says what to do first: relay a `warning:`
 line once, then do it. A node update goes under the patch's top-level `nodes`, never `workflow`.
 
-Brief what `step_call` names, print what `section_call` names; never read the state file or a
-reference page with the file tool to find the step or the section; the driven answer reads
-(`gates.md` step 1) are unchanged. A driven resume prints the two *Driver-suspended mode* sections
-in one call, the one `section_call` names.
+Brief what `step_call` names; never read the state file or a
+reference page with the file tool to find the step.
 
 ---
 
@@ -249,18 +228,15 @@ Every closing write and checkpoint depends on what a decision's `by` and a risk'
 
 The workflow needs Node.js 20 or newer. On an older one `locate` and `resume-check` print
 `RUN-FAILED: node-unavailable` and stop; when `node` itself does not run, print it yourself. Either
-way stop before any task directory exists: a terminal-driver run tells the user an install which
-cannot run Node.js 20 stays on the 2.x line (`/plugin marketplace add SkillPanel/maister#release/2.x`,
-then `/plugin install maister@maister-plugins-2x`); a dispatched worker reports `blocked` through
-the outbox verb. Never run such a workflow by hand.
+way stop before any task directory exists: tell the user this install needs Node.js 20 or newer. Never run such a workflow by hand.
 
 ### Step 3: Resolve the workflow by name
 
 **Run `locate --name=<name>` first; never resolve a path by hand.** Give `validate` and `resolve`
 the `definition` and `overlays` it prints, then the overlays the invocation names, in that order,
-and its profile; inputs, overlays, profile and a title handed over by `/maister:run` are used
+and its profile; inputs, overlays, profile and a title handed over by `/dev-flow-lite:run` are used
 exactly as given. When `locate` reports an overlay `ignored`, say it is not in effect.
-A run `/maister:run` hands over with the located definition, overlays, profile and a passed
+A run `/dev-flow-lite:run` hands over with the located definition, overlays, profile and a passed
 validation gets no second `locate` or `validate`.
 
 ### Step 4: Freeze the graph before executing anything
@@ -272,7 +248,7 @@ definition, stop with `RUN-FAILED:` and its first error; relay its warnings
 (`references/grammar.md` § 14).
 
 **The run directory** is `.maister/tasks/<type>/<YYYY-MM-DD-slug>/`: `<type>` is the workflow's
-name (migration's `migrations/`), the slug 3–5 key words of the description in kebab-case, with
+name, the slug 3–5 key words of the description in kebab-case, with
 `-2`, `-3` … when taken. Never make it yourself: the freeze creates it, and a resume keeps the one
 it has.
 
@@ -282,7 +258,6 @@ it has.
 - `task.title` and `task.description`, the description copied whole from the person's own words,
   each line break a `\n` in the JSON;
 - `orchestrator.options.inputs`, the run's inputs; with none, no key;
-- `orchestrator.options.ceiling`, when a dispatched run's seed names one;
 - `context`, the fields known before the first node runs, when the definition's prose names a seed.
 
 The writer adds the rest (`references/writing-state.md` § *What the freeze write adds*) and drops
@@ -310,6 +285,5 @@ a gate*) — and go on without it, never silently.
 
 ## When to use
 
-Only when a workflow's own skill or `/maister:run` hands a run over, or a node starts a child run
-(`subrun-handoff`, `references/sub-runs.md` § *The hand-off verb*). A dispatch goes through the umbrella runtime's `envelope` verb, which opens the
-dispatch's ledger entry itself; a run never writes `create-entry` for a dispatch.
+Only when a workflow's own skill or `/dev-flow-lite:run` hands a run over, or a node starts a child run
+(`subrun-handoff`, `references/sub-runs.md` § *The hand-off verb*).

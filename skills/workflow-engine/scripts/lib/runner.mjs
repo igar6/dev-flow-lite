@@ -79,8 +79,7 @@
  *                                     decisions_file} or {pass, decisions_file}
  *   {next: ask, …, asking, classes_questions}
  *                                     a decision the node asks; asking is
- *                                     `session` or `suspend`, or `none` when
- *                                     only the run's policy can settle it.
+ *                                     `session`: it is asked in session.
  *                                     Verification adds cycle, kind,
  *                                     findings_file and stop_question, and
  *                                     open, {critical, warning}, when the
@@ -138,18 +137,6 @@
  *
  *   --answered    the node has recorded the answers it just took in session,
  *                 or the classing write's; the file is built from them
- *   suspended     under a driver that carries question sets a node sends at
- *                 most `ROUNDS_MAX` requests in one attempt, and each file
- *                 written there records `rounds_seen`, the rounds answered
- *                 when it was written: a round answered since the newest file
- *                 means the request came back; with none, the decision is
- *                 asked while a round is left and takes the defaults once the
- *                 rounds are spent. A file of the attempt without
- *                 `rounds_seen` predates the rounds, and the defaults are taken
- *   nobody        a run that cannot ask and whose policy classes nothing takes
- *                 the defaults at once: every finding left open and the stop
- *                 `undecided` with a warning or critical open, else
- *                 `continue`; every implementation question its default
  *
  * `in-flight --state --node [--runner] --record | --agents | --ended` is the
  * loop's record of the agents it sends, `<folder>/in-flight.json`: `{node,
@@ -189,10 +176,9 @@ import path from 'node:path';
 
 import { isPlainObject, parse } from './state-read.mjs';
 import { COPILOT_REASON, attemptOf, frozenOnCopilot } from './state.mjs';
-import { questionSets, canAsk } from './driver.mjs';
 import { VERIFICATION, readJson, writeJson } from './review-brief.mjs';
 import { ACCEPT_OPTION } from './finding-brief.mjs';
-import { ROUNDS_MAX, checkSet, roundsAsked } from './question-set.mjs';
+import { checkSet } from './question-set.mjs';
 import { isClassedItem } from './question-triage.mjs';
 import { hostSession } from './display-files.mjs';
 import { stamp } from '../../../../lib/canonical.mjs';
@@ -468,37 +454,27 @@ function verificationStep({ run, node, answered, warnings, ok }) {
   const findingsFile = result.decision.findings_file ?? null;
   const stopQuestion = kind !== 'findings';
   const findings = findingsOf(findingsFile, runDir, warnings);
-  const ids = findings.map(item => item.id);
   const classes = doc.orchestrator?.classes_questions === true;
   // Whether the run may still answer "One more round" for itself: only after
   // a round that made progress (`budget`), and at most SELF_ROUNDS_MAX times.
   const selfMore = stopQuestion && kind === 'budget' && selfRounds(dir, node, attempt) < SELF_ROUNDS_MAX;
   // The warnings and criticals still open, read once a call and only when the
-  // stopping question is put: `decide()` may collect and then take the defaults.
+  // stopping question is put.
   let counts = null;
   const open = () => (counts ??= openCounts(result, runDir, warnings));
   // Nobody answered the stopping question: undecided while a warning or critical is open.
   const fallback = () => (open().critical + open().warning > 0 ? 'undecided' : 'continue');
-  return decide({
-    run, node, dir, answered,
-    collect: () => {
-      const { answers, stop, stopBy, stopAnswered } = answersOf(doc, node, attempt, findings, stopQuestion ? { fallback, classes, selfMore } : null, warnings);
-      return { body: { answers, stop, ...(stopQuestion ? { stop_by: stopBy } : {}) }, back: stopAnswered || answers.some(item => item.answer !== null) };
-    },
-    defaults: () => ({
-      answers: ids.map(id => ({ id, answer: null, by: 'default' })),
-      stop: stopQuestion ? fallback() : null,
-      ...(stopQuestion ? { stop_by: 'default' } : {}),
-    }),
-    write: body => {
-      writeJson(decisionsFile, { node, attempt, cycle, kind, ...body });
-      return ok({ next: 'dispatch', resume }, { file: resume.decisions_file });
-    },
-    ask: asking => ok({
-      next: 'ask', cycle, kind, findings_file: findingsFile, stop_question: stopQuestion, asking,
-      classes_questions: classes, ...(stopQuestion ? { open: open() } : {}),
-      ...(stopQuestion && classes && kind === 'budget' && !selfMore ? { stop_triage: PERSON_ONLY } : {}),
-    }),
+  // The answers the node just recorded go to the decisions file; else the
+  // person is asked in session.
+  if (answered) {
+    const { answers, stop, stopBy } = answersOf(doc, node, attempt, findings, stopQuestion ? { fallback, classes, selfMore } : null, warnings);
+    writeJson(decisionsFile, { node, attempt, cycle, kind, answers, stop, ...(stopQuestion ? { stop_by: stopBy } : {}) });
+    return ok({ next: 'dispatch', resume }, { file: resume.decisions_file });
+  }
+  return ok({
+    next: 'ask', cycle, kind, findings_file: findingsFile, stop_question: stopQuestion, asking: 'session',
+    classes_questions: classes, ...(stopQuestion ? { open: open() } : {}),
+    ...(stopQuestion && classes && kind === 'budget' && !selfMore ? { stop_triage: PERSON_ONLY } : {}),
   });
 }
 
@@ -558,69 +534,20 @@ function implementationStep({ run, node, answered, warnings, ok }) {
   if (fs.existsSync(decisionsFile)) return ok({ next: 'dispatch', resume });
   const { kind, questions_file: questionsFile } = result.decision;
   const questions = questionsOf(questionsFile, runDir) ?? [];
-  return decide({
-    run, node, dir, answered,
-    collect: () => {
-      const answers = questionAnswers(doc, node, attempt, questions);
-      return { body: { answers }, back: answers.some(item => item.by !== 'default') };
-    },
-    defaults: () => ({ answers: questions.map(question => ({ id: question.id, answer: defaultLabel(question), by: 'default' })) }),
-    write: body => {
-      writeJson(decisionsFile, { node, attempt, pass, kind, ...body });
-      return ok({ next: 'dispatch', resume }, { file: resume.decisions_file });
-    },
-    ask: asking => ok({
-      next: 'ask', pass, kind, questions_file: questionsFile, asking,
-      classes_questions: doc.orchestrator?.classes_questions === true,
-    }),
+  if (answered) {
+    const answers = questionAnswers(doc, node, attempt, questions);
+    writeJson(decisionsFile, { node, attempt, pass, kind, answers });
+    return ok({ next: 'dispatch', resume }, { file: resume.decisions_file });
+  }
+  return ok({
+    next: 'ask', pass, kind, questions_file: questionsFile, asking: 'session',
+    classes_questions: doc.orchestrator?.classes_questions === true,
   });
-}
-
-/**
- * Who answers a decision, the same for every runner: the answers the node just
- * recorded; under a driver that carries question sets, a request of the
- * attempt's rounds (once they are spent, the defaults); in session, the
- * person; where nobody can be asked, the policy's classing write, else the
- * defaults at once.
- */
-function decide({ run, node, dir, answered, collect, defaults, write, ask }) {
-  const { doc, attempt } = run;
-  if (!questionSets(doc)) {
-    if (answered) return write(collect().body);
-    if (canAsk(doc)) return ask('session');
-    return doc.orchestrator?.classes_questions === true ? ask('none') : write(defaults());
-  }
-  const summary = isPlainObject(doc.node_summaries?.[node]) ? doc.node_summaries[node] : {};
-  const rounds = roundsAsked(summary.decisions, attempt);
-  const stamped = body => write({ ...body, rounds_seen: rounds });
-  if (answered) return stamped(collect().body);
-  const seen = roundsSeen(dir, node, attempt);
-  if (seen === null) return stamped(defaults());
-  if (rounds > seen) {
-    const collected = collect();
-    if (collected.back) return stamped(collected.body);
-  }
-  return rounds >= ROUNDS_MAX ? stamped(defaults()) : ask('suspend');
 }
 
 /** How many stops of this attempt were a round the run granted itself. */
 function selfRounds(dir, node, attempt) {
   return attemptDecisions(dir, node, attempt).filter(({ doc }) => doc.stop === 'more' && doc.stop_by === 'run').length;
-}
-
-/**
- * The most rounds any decisions file of this attempt saw answered, 0 with no
- * file, or null when a file of the attempt records no `rounds_seen`: written
- * before a node could ask more than once, it spent the attempt's one request.
- */
-function roundsSeen(dir, node, attempt) {
-  let seen = 0;
-  for (const { doc } of attemptDecisions(dir, node, attempt)) {
-    const value = doc.rounds_seen;
-    if (!Number.isInteger(value) || value < 0) return null;
-    seen = Math.max(seen, value);
-  }
-  return seen;
 }
 
 /** Why a run keeps its loop in the main session, in one line. */
@@ -700,11 +627,9 @@ function answersOf(doc, node, attempt, findings, stopping, warnings) {
   });
   let stop = null;
   let stopBy = null;
-  let stopAnswered = false;
   if (stopping !== null) {
     const item = decisions.filter(entry => entry.question_id === STOP_QUESTION || entry.question_id === GO_ON_QUESTION).at(-1) ?? null;
     const label = item === null ? null : labelOf(item);
-    stopAnswered = label !== null;
     const someone = item !== null && item.by !== 'default'
       && (item.by !== 'run' || (isClassedItem(item) && stopping.classes));
     stop = label !== null && someone ? stopOf(label, stopping.fallback, warnings) : null;
@@ -717,7 +642,7 @@ function answersOf(doc, node, attempt, findings, stopping, warnings) {
     }
     if (stop === null) stop = stopping.fallback();
   }
-  return { answers, stop, stopBy, stopAnswered };
+  return { answers, stop, stopBy };
 }
 
 /**

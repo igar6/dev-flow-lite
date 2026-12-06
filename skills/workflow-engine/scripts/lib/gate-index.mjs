@@ -14,7 +14,7 @@
  * rows of a seven-gate run read `answered` only as a side effect of the
  * suspension that followed them, so a completed run and a run suspended at its
  * final gate were the same bytes in the one file a chain watches. Observed on a
- * dispatched `builtin:performance` run whose `verification-approval` was
+ * run whose `verification-approval` was
  * answered, whose `finalization` node then ran, and whose index still said
  * `pending` at `task.status: completed`.
  *

@@ -1,6 +1,6 @@
 ---
-name: maister:run
-description: Starts or resumes a workflow by name from the terminal — a workflow the project defines in `.maister/workflows/`, an eject or an overlay of a built-in, or a built-in itself. Looks the name up, validates the definition, collects the inputs it declares (asking only for required ones that are missing) and hands the run to the workflow engine, which owns the task directory, the freeze, every node and every gate from there. Given a run's task directory instead of a name, it resumes that run; with `--list`, it lists the project's own workflows; with `--check`, it validates the named workflow — overlays and profile included — and prints each problem with its file, node and field, starting nothing. A definition with nodes that hand work to another repository (`dir:`) is not started here; it names those nodes and stops.
+name: dev-flow-lite:run
+description: Starts or resumes a workflow by name from the terminal — a workflow the project defines in `.maister/workflows/`, an eject or an overlay of a built-in, or a built-in itself. Looks the name up, validates the definition, collects the inputs it declares (asking only for required ones that are missing) and hands the run to the workflow engine, which owns the task directory, the freeze, every node and every gate from there. Given a run's task directory instead of a name, it resumes that run; with `--list`, it lists the project's own workflows; with `--check`, it validates the named workflow — overlays and profile included — and prints each problem with its file, node and field, starting nothing.
 argument-hint: "<name> [\"title\"] [key=value ...] [--profile=NAME] [--overlay=PATH ...] | <name> --check [--profile=NAME] [--overlay=PATH ...] | <run directory> | --list"
 user-invocable: true
 ---
@@ -33,13 +33,12 @@ then under `.maister/tasks/*/`) is a resume; `--list` is a listing; anything els
 name given with `--check` is a check (*Checking a workflow*), never a start.
 
 **Listing.** Run `locate` with no name. It lists the definitions the project keeps in
-`.maister/workflows/` — overlays, built-in names and generated chains left out — each with its
-name, its companion's title and opening paragraph, whether it is a `chain`, and an `error` when
-it cannot be run by its name. Print one line per workflow, marking chains ("started from maister
-cockpit") and broken ones (with the error), and stop. `/maister:work` reads this list to offer the
+`.maister/workflows/` — overlays and built-in names left out — each with its
+name, its companion's title and opening paragraph, and an `error` when
+it cannot be run by its name. Print one line per workflow, marking broken ones (with the error), and stop. `/dev-flow-lite:work` reads this list to offer the
 project's workflows beside the built-in ones.
 
-**With no argument**, take the same list, leave out chains and broken ones, and:
+**With no argument**, take the same list, leave out broken ones, and:
 
 - **one workflow left** — start it without asking, saying which in one line;
 - **several** — ask "Which workflow should start?" with AskUserQuestion, one option per
@@ -72,24 +71,18 @@ did not start — quote its stderr verbatim and stop. Never do by hand what a ve
 ### 1. Find it
 
 Run `locate --name=<name>`, adding each `--overlay` and the `--profile` the operator gave. It
-performs the engine's run-by-name lookup — an eject, then a generated chain, then an overlay over
+performs the engine's run-by-name lookup — an eject, then an overlay over
 the built-in, then the built-in, first hit winning — and prints what the next steps need:
-`definition` and `overlays` (the values `validate` takes), the declared `inputs`, the nodes that
-carry `dir:` as `dispatches`, and the companion's `title`.
+`definition` and `overlays` (the values `validate` takes), the declared `inputs` and the companion's `title`.
 
 - **Exit `1`** — relay the message as printed: the name is found nowhere, is not a workflow name,
   or finds a file whose `name:` says something else. When the name belongs to a workflow that
   has its own command and no definition, name that command.
-- **`ignored` is set** — an overlay of this name sits beside an eject or a generated chain and is
+- **`ignored` is set** — an overlay of this name sits beside an eject and is
   **not** applied. Say so before going on, so nobody believes it is in effect.
 
 ### 2. Refuse what this entry is not for
 
-- **A chain.** A non-empty `dispatches` means nodes hand work to member repositories. That is a
-  chain — whether the definition declares those nodes or an overlay or the profile adds them —
-  and chains are started and driven from maister cockpit, which owns the dispatch ledger and the
-  workers. Name the dispatching nodes and stop. A workflow declaring `chain_only: true` is a
-  step such a chain dispatches: the engine's freeze refuses it from here, and nothing opens.
 - **A legacy folder name.** `bug-fixes`, `enhancements`, `new-features`, `refactoring` and
   `mockups` are pre-v3 task folders that every run reader skips as inventory, and a run's folder
   is its workflow's name — so a run started under one of them could never be found again. Say
@@ -115,7 +108,7 @@ The definition declares its inputs, each with a `type` (`string`, `bool` or `pat
   reaches nothing, and a misspelt one leaves the real one unset.
 - **A `bool` takes `true` or `false`**, nothing else.
 - **The title text fills one input** when exactly one required `string` input is still missing —
-  `/maister:run research "How should retries back off?"` supplies `question`. With none or several
+  `/dev-flow-lite:run my-workflow "How should retries back off?"` supplies `question`. With none or several
   missing, the text is the title only.
 - **Ask for each required input that has no value and no default**, one AskUserQuestion per
   input, by what it means — "Which branch should it compare against?", never "Value for
@@ -130,7 +123,7 @@ of its first required `string` input, or the name alone.
 
 ### 5. Hand the run over
 
-Invoke the `maister:workflow-engine` skill with the Skill tool, passing:
+Invoke the `dev-flow-lite:workflow-engine` skill with the Skill tool, passing:
 
 - the workflow's bare name, as `locate` printed it;
 - the located `definition` path, and that `validate` passed on it;
@@ -144,7 +137,7 @@ The engine owns the run from here: it re-resolves the name, freezes the graph wi
 creates the run's task directory under `.maister/tasks/<name>/`, relays its startup banner, runs
 the nodes and asks every gate. Do not also do any of that here.
 
-`/maister:run <built-in>` runs the built-in on the engine, as its own command does, and is the
+`/dev-flow-lite:run <built-in>` runs the built-in on the engine, as its own command does, and is the
 way to give a built-in a profile.
 
 ---
@@ -158,9 +151,9 @@ run, overlays and profiles included. A title or a `key=value` given with it is i
 report says so.
 
 1. **Find it.** Run `locate --name=<name>`, adding each `--overlay` and the `--profile` the
-   operator gave, so a `dir:` node an overlay adds is found too. On exit `1`, the message is the
+   operator gave. On exit `1`, the message is the
    one problem: print it as the report and stop. When `ignored` is set, record a problem — the
-   overlay beside the eject or the generated chain is not applied — and go on.
+   overlay beside the eject is not applied — and go on.
 2. **Validate.** Run `validate` exactly as Step 3 of *Starting a run* does. Exit `0` and exit `1`
    both print the whole report on stdout; read it either way. Exit `2` is the only stop.
 3. **Report**, in this order:
@@ -173,9 +166,7 @@ report says so.
      that is null — followed by an indented `fix:` line when the message matches the table
      below. Never compose a hint the table does not give: a guessed fix is worse than none.
    - **Warnings,** one line each, with their `fix:` line where the table has one.
-   - **Problems no verb reports:** a non-empty `dispatches` — the workflow is a chain, started
-     from maister cockpit; a workspace is set up and validated through the Pro edition, which
-     adds the member and driver checks the engine cannot make. A name that is a legacy folder name. An `ignored`
+   - **Problems no verb reports:** a name that is a legacy folder name. An `ignored`
      overlay.
    - **What resolved:** one line per `skill:`, `agent:` and `workflow:` target from `resolved`,
      with the tier or home that answered, so a shadowed name shows.
@@ -184,8 +175,7 @@ report says so.
    - **A closing line:** the error and warning counts, the node and gate counts, and "nothing was
      started". With no errors and no problems, say the workflow would start.
    - **Where to go next,** only when a problem has no `fix:` line or a refusal means the change
-     needs an eject rather than an overlay: `/maister:workflow-author check <name>` adds the
-     executor and artifact checks and says whether an overlay can do the job.
+     needs an eject rather than an overlay: say so, and name the node or key that forces it.
 
 | The message or warning says | `fix:` |
 |---|---|
@@ -212,7 +202,7 @@ report says so.
 | `when needs a bool input`, `when needs a declared bool output` | declare that input or value `bool`, or guard on one that is |
 | `no overlay declares a profile named` | select one of the profiles the message lists |
 | `was selected with no overlay` | pass the overlay that declares the profile with `--overlay`, or drop `--profile` |
-| `may be tuned` | tune only `with` or `provider`; a different target, gate or order is an eject |
+| `may be tuned` | tune only `with`; a different target, gate or order is an eject |
 | `a disabled node cannot come back under its own id` | add the node under a new id and attach it with `before:` |
 | `unresolved-reference:` | check the spelling against the tiers in the grammar reference; leave it only when another environment provides the target |
 | `added-node-no-dependents:` | list the nodes that must wait for it under the added node's `before:` |
@@ -245,12 +235,12 @@ because the engine's own resume check opens the dashboard. It reads the state, w
 nothing in the run, and prints the frozen `workflow.name`, `overlays` and `profile` with the run's `title`
 and `status`.
 
-- **Exit `1`** — a directory the engine does not resume, such as one started on the 2.x plugin.
+- **Exit `1`** — a directory the engine does not resume, such as one started on an older plugin.
   Relay its `message` verbatim and stop.
 - **`status` is `completed` or `failed`** — there is nothing left to run. Say so, with the
   run's directory and its dashboard, and stop.
 - **Otherwise** — say which run is resuming: its title, its workflow, its overlays and its
-  profile. Then invoke `maister:workflow-engine` with the Skill tool, passing the workflow's name
+  profile. Then invoke `dev-flow-lite:workflow-engine` with the Skill tool, passing the workflow's name
   and the run directory as the resume target, plus any `--from=PHASE` or `--reset-attempts` the
   operator typed. The engine declines those two by name rather than dropping them.
 
@@ -262,8 +252,6 @@ engine is handed; the folder the run sits in is not consulted.
 
 ## What this entry does not do
 
-- **Start a chain.** Chains dispatch into member repositories and are started from maister
-  cockpit.
 - **Run a file by path.** A run starts from a name `locate` resolves. A definition kept anywhere
   else is not a workflow this project can run until it is moved into `.maister/workflows/`.
 - **Author anything.** Writing a definition, an eject or an overlay is the author's work; this

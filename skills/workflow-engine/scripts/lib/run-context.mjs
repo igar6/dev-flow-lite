@@ -131,7 +131,7 @@ function scratchLine(state, own) {
 /**
  * Whether the step's helpers are all this plugin's own: the set is the agent of
  * an `agent:` step plus the delegates its brief declares, it is not empty, and
- * each member, bare or as `maister:<name>`, names an agent file this plugin
+ * each member, bare or as `dev-flow-lite:<name>`, names an agent file this plugin
  * ships, which carries the scratch sentence itself. A host type such as Explore
  * and a project's own agent are not.
  */
@@ -143,7 +143,7 @@ function helpersAreOwn(doc, runDir, sources, declared, node) {
   if (!helpers.length) return false;
   return helpers.every(helper => {
     if (typeof helper !== 'string') return false;
-    const name = helper.startsWith('maister:') ? helper.slice('maister:'.length) : helper;
+    const name = helper.startsWith('dev-flow-lite:') ? helper.slice('dev-flow-lite:'.length) : helper;
     return /^[A-Za-z0-9_-]+$/.test(name) && fs.existsSync(path.join(pluginRoot(), 'agents', `${name}.md`));
   });
 }
@@ -153,8 +153,8 @@ function quoted(file) {
   return /\s/.test(file) ? `'${file.replace(/'/g, "'\\''")}'` : file;
 }
 
-const CONTRACT = 'summary contract: open every markdown artifact you write with ## TL;DR (at most 5 lines, conclusions in plain words), '
-  + '## Key Decisions (- what you settled — what settles it; a recommendation goes in the TL;DR, never here) and ## Open Questions / Risks (- what could go wrong and for whom in one plain sentence, then the technical detail → what would change, or the later step of this run that settles it), omitting an empty section; '
+const CONTRACT = 'summary contract: open every markdown artifact you write with ## TL;DR (at most 3 short lines, everyday words, no file paths or code names, conclusions only), '
+  + '## Key Decisions (- one short plain sentence for what you settled — what settles it; a recommendation goes in the TL;DR, never here) and ## Open Questions / Risks (- what could go wrong and for whom in one plain sentence, then the technical detail → what would change, or the later step of this run that settles it), omitting an empty section; '
   + 'a risk that waits on a choice is written to the reader ("you have not yet chosen…") and never names a role as the one who decides; '
   + `the full contract is § 7 of ${PATTERNS}`;
 

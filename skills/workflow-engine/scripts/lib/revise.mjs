@@ -67,9 +67,8 @@ const TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
 /**
  * Send the run whose state file is `state` back from the gate `node` by its
  * revise option `option`. `input` is the patch file's document: `{note,
- * answered_by?, at?, via?}` — `at` the answer's stamp when a driver carried one,
- * the writer's own clock otherwise; `via` how the answer reached the run, when
- * the caller knows it — and any provenance the answer carried
+ * answered_by?, at?}` — `at` the answer's stamp when the caller carried one,
+ * the writer's own clock otherwise — and any provenance the answer carried
  * (`PROVENANCE_KEYS`), recorded on the decision.
  */
 export function gateRevise({ state, node, option, input }) {
@@ -107,7 +106,7 @@ export function gateRevise({ state, node, option, input }) {
 
   const decisions = decisionsOf(doc, node);
   const latest = gateAnswer(decisions);
-  // The driven fold records the answer as any answer is recorded — the gate
+  // A fold records the answer as any answer is recorded — the gate
   // completed, the option on its summary — before the shell is open again; this
   // is the write that follows it. Recognised by the gate's answer naming the
   // option with no attempt yet.
@@ -137,7 +136,7 @@ export function gateRevise({ state, node, option, input }) {
       + 'is finished and would be adopted again. Nothing was written. Ask the gate again and continue or stop');
   }
 
-  const decision = decisionOf({ doc, state, answer, folded, latest, option, attempt, reruns, note });
+  const decision = decisionOf({ state, answer, option, attempt, reruns, note });
   const summary = summaryOf(doc, node);
   delete summary.status;
   // The revise decision takes the folded answer's place; anything recorded
@@ -156,7 +155,7 @@ export function gateRevise({ state, node, option, input }) {
 /**
  * Why `gate` is not the run's current question, or null when it is. It is
  * current when everything it waits on has ended well and it has not been
- * answered — or it has, by the driven fold, with exactly this revise option,
+ * answered — or it has, by a fold, with exactly this revise option,
  * which this write completes. A pending marker anywhere means the run is
  * waiting on a driver's answer, and the answer arrives through the resume.
  */
@@ -205,28 +204,21 @@ function noteOf(input) {
 
 /**
  * The revise decision recorded on the checkpoint. Who answered: the name the
- * answer carried, the one the driven fold recorded, or — an answer given in
- * session — the operator's own, stamped the way the writer stamps every answer
- * that arrives without one. How it reached the run: the via the caller sent or
- * the fold recorded, else, for an answer given in session, the writer's own
- * default (`answerVia`) — `dispatch` in a dispatched run, `cockpit` under a
- * cockpit driving the run directly, `terminal` otherwise. Provenance: each key the patch file carries, else the folded
- * answer's; `grants` is never copied. An answer given at this terminal is then
- * credited to the person who gave it, as the writer credits every one.
+ * answer carried, else the operator's own, stamped the way the writer stamps
+ * every answer that arrives without one. How it reached the run: always
+ * `terminal` (`answerVia`), since a run is driven only from the terminal.
+ * Provenance: each key the patch file carries; `grants` is never copied. The
+ * answer is then credited to the person who gave it, as the writer credits
+ * every one.
  */
-function decisionOf({ doc, state, answer, folded, latest, option, attempt, reruns, note }) {
-  const named = value => !isPlaceholderName(value);
-  const carried = named(answer.answered_by) ? answer.answered_by
-    : (folded && named(latest.answered_by) ? latest.answered_by : null);
-  const sent = typeof answer.via === 'string' && answer.via.trim() !== '' ? answer.via.trim()
-    : (folded && typeof latest.via === 'string' ? latest.via : null);
-  const via = sent ?? (carried === null ? answerVia(doc) : null);
-  const provenance = withProvenance(provenanceOf(answer), folded ? latest : null);
+function decisionOf({ state, answer, option, attempt, reruns, note }) {
+  const carried = isPlaceholderName(answer.answered_by) ? null : answer.answered_by;
+  const provenance = withProvenance(provenanceOf(answer), null);
   return withPersonActor({
     option,
     answered_by: carried ?? operatorName(path.dirname(state)),
-    ...(via === null ? {} : { via }),
-    at: answer.at ?? (folded && typeof latest.at === 'string' ? latest.at : canonical.stamp()),
+    via: answerVia(),
+    at: answer.at ?? canonical.stamp(),
     attempt,
     reruns,
     note,
@@ -247,7 +239,7 @@ function decisionOf({ doc, state, answer, folded, latest, option, attempt, rerun
  * - Revision: the revise items already on its summary, plus one, against
  *   `REVISION_CEILING`.
  * - Current: no other driver's answer awaited, nothing but the running closing
- *   node owed, and held choices outstanding — or the driven fold of exactly
+ *   node owed, and held choices outstanding — or the fold of exactly
  *   this option, which this write completes.
  *
  * The same refusals as a frozen gate's revise, each leaving the file as it was.
@@ -276,7 +268,7 @@ function heldApprovalRevise({ state, option, input }) {
 
   const decisions = decisionsOf(doc, HELD_APPROVAL);
   const latest = gateAnswer(decisions);
-  // The driven fold of this option: read off the summary, never a node status.
+  // The fold of this option: read off the summary, never a node status.
   const folded = heldApprovalFolded(doc) && latest.option === option;
   const pending = isPlainObject(doc.orchestrator) && isPlainObject(doc.orchestrator.gate_pending) ? doc.orchestrator.gate_pending : null;
   const runDir = path.dirname(path.resolve(state));
@@ -310,7 +302,7 @@ function heldApprovalRevise({ state, option, input }) {
       + 'child run is finished and would be adopted again. Nothing was written. Ask the checkpoint again and continue or stop');
   }
 
-  const decision = decisionOf({ doc, state, answer, folded, latest, option, attempt: revision, reruns, note });
+  const decision = decisionOf({ state, answer, option, attempt: revision, reruns, note });
   const summary = summaryOf(doc, HELD_APPROVAL);
   delete summary.status;
   summary.decisions = [...(folded ? decisions.filter(item => item !== latest) : decisions), decision];
@@ -335,7 +327,7 @@ function refuse(code, message) {
 /**
  * The revise a run is in the middle of, or null: the gate whose answer — its
  * last decision carrying an option — is one of its revise options, nothing answered at it since. `applied` says
- * whether the reset has happened — false only between a driven fold and the
+ * whether the reset has happened — false only between a fold and the
  * `gate-revise` that follows it, the one moment the run must not walk on.
  * With several (a revise further on reset an earlier gate that had been
  * revised before), the latest by its stamp. The reserved closing checkpoint
@@ -377,7 +369,7 @@ export function openRevision(doc) {
 /**
  * The revise open at `HELD_APPROVAL`, or null: its latest answer names a
  * `revise-<node>` option. Unapplied while that answer carries no `attempt` —
- * the driven fold, before `gate-revise` resets the stretch — and applied once
+ * the fold, before `gate-revise` resets the stretch — and applied once
  * the reset has stamped one. Read off its summary alone; it has no `reruns`.
  */
 function heldRevision(doc) {

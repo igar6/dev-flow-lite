@@ -410,7 +410,7 @@ function refuseUnrecorded(flags) {
   if (flags.record !== undefined && holdsRun(path.dirname(flags.record))) return;
   const folder = projectRelative(flags['task-path']);
   throw new Refusal('turn-unrecorded',
-    `${folder} is a mockup-studio record folder, and this call names no run that records the turn (--record), so the folder's record and dashboard would go on describing the earlier versions. Nothing was written. A turn typed for this folder is a run of its own: start it through the workflow engine, as /maister:mockup-studio --turn "<note>" --task=${folder} does, with task_path set to this folder; that run's step calls begin with --record.`);
+    `${folder} is a mockup-studio record folder, and this call names no run that records the turn (--record), so the folder's record and dashboard would go on describing the earlier versions. Nothing was written. A turn typed for this folder is a run of its own: start it through the workflow engine, as /dev-flow-lite:mockup-studio --turn "<note>" --task=${folder} does, with task_path set to this folder; that run's step calls begin with --record.`);
 }
 
 async function begin(flags) {
@@ -1191,7 +1191,7 @@ function personAtTerminal(flags) {
 /**
  * Open a published html version's gallery, or a written version's page, once, as a file in the default
  * browser; a version is published once, so this runs once for it. Never under a
- * cockpit or a dispatch driver. Silent: a failed open leaves the turn as it was,
+ * driver other than the terminal. Silent: a failed open leaves the turn as it was,
  * and the close still names the path.
  */
 function openGallery(flags, result) {

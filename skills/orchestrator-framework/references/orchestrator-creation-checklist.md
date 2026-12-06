@@ -23,11 +23,11 @@ Before considering a workflow complete, verify ALL items:
 - [ ] **No gate section without an exception** — a gate has a section only when it holds an *Exception* part: behaviour the definition, the gates reference and the conventions do not carry
 - [ ] **Embedded mode only where it differs** — an `## Embedded mode` section only in a workflow that can run as a child and behaves differently as one
 - [ ] **No icon section** — the dashboard reads each icon from the display block alone, so the prose never tells a node to write one
-- [ ] **Every in-node question names its default** under a `cockpit` or `dispatch` driver, by a question id: the *Without question sets* line in the *Asks* part of the section that asks it, the one place the default is written (§ 2.2)
+- [ ] **Every in-node question names its default** for when nobody can answer, by a question id: the *Without question sets* line in the *Asks* part of the section that asks it, the one place the default is written (`references/in-node-questions.md` § *When nobody can be asked*)
 - [ ] **Sanctioned absences** — a declared artifact a node may legitimately not write is listed under its `brief:` `absent` with the reason, and recorded under `absent`
 - [ ] **Delegation** — each delegated node names its skill or agent in its scheme, and the scheme's row of the engine's node conventions says how it is called; its section adds only what that row does not
 - [ ] **Standards discovery** — `.maister/docs/INDEX.md` referenced in the nodes that specify, plan, implement and verify
-- [ ] **Closing node** — calls `run-complete`, relays its `missing-artifact:` and `missing-companion:` lines and checks any undeclared path a summary lists (§ 10), ends a terminal run with a readable wrap-up, and publishes the close-out under a dispatch driver
+- [ ] **Closing node** — calls `run-complete`, relays its `missing-artifact:` and `missing-companion:` lines and checks any undeclared path a summary lists (§ 10), and ends the run with a readable wrap-up
 - [ ] **Diagram** — `make diagram` regenerates `<name>.mmd`; `make validate` fails on a stale one
 - [ ] **Hand-off skill** — names `builtin:<name>`, passes the description, the resume target and the flags, and keeps the Step-0 gate block byte-identical
 - [ ] **Suite** — the generic built-in tests pass for the new file, and a run fixture replays the workflow's particular gates
@@ -41,7 +41,7 @@ Before considering a workflow complete, verify ALL items:
 | A routing decision written as prose instead of a guard | The graph, the diagram and the gate brief's `Next:` line cannot see it |
 | A gate question that names where the run goes next | It is frozen into the graph hash; the brief's `Next:` line names the real next node |
 | A continue label naming a step a guard can skip | It reads wrong whenever the guard skips that step; label it `Continue` and the brief completes it from the walk |
-| An in-node question with no default | A driven run has nobody to ask and no way to suspend inside a node |
+| An in-node question with no default | A run can end up with nobody to answer, and the node has no answer to take |
 | A revise whose suggestions the operator must type | The engine generates them from the stretch's open and stop risks; give each its `change` so each suggestion is concrete |
 | A budget written into `with:` | Inert data the engine never consults; the number belongs in `brief:` `budget` |
 | Vague delegation ("invoke X") | Name the Skill or Task call and its parameters |
@@ -54,5 +54,5 @@ Before considering a workflow complete, verify ALL items:
 ## Reference
 
 - **`orchestrator-patterns.md`** — The gate rule (§ 2) and the artifact summary contract (§ 7); its index names where every other shared rule now lives — delegation, state, the verification block and companions are the workflow engine's `SKILL.md` and its references
-- **Existing workflows** — development, performance, migration, research and product-design are definitions under `workflow-engine/workflows/`; product-design is the example of a gate whose continues decide the route (`sets`) and whose convergence is left for a gate under a driver
+- **Existing workflows** — development and performance are definitions under `workflow-engine/workflows/`
 - **Library consumers** — `implementation-plan-executor` and `implementation-verifier` read and write the same state and artifacts without being orchestrators

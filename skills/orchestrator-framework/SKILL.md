@@ -6,7 +6,7 @@ user-invocable: false
 
 # Orchestrator Framework
 
-This skill provides **shared reference documentation** for all orchestrator skills in the maister plugin. It is NOT an executable skill - orchestrators reference these patterns and implement them for their specific domain.
+This skill provides **shared reference documentation** for all orchestrator skills in the dev-flow-lite plugin. It is NOT an executable skill - orchestrators reference these patterns and implement them for their specific domain.
 
 ## Purpose
 
@@ -29,11 +29,11 @@ summary contract, and its index names where each of its other former sections no
 
 | File | Purpose |
 |------|---------|
-| `references/orchestrator-patterns.md` | The gate rule (§ 2, § 2.1, § 2.2) and the artifact summary contract (§ 7), with an index of where the other shared rules went |
+| `references/orchestrator-patterns.md` | The gate rule (§ 2, § 2.1) and the artifact summary contract (§ 7), with an index of where the other shared rules went |
 | `references/orchestrator-creation-checklist.md` | Authoring checklist for a new built-in workflow definition (not loaded at runtime) |
 | `references/html-report-style.md` | Style guide for an explainer page's writer (the writer takes its path from the `html:` line of `run-context`); every document's page is drawn by the engine |
 | `scripts/check-explainer.mjs` | Checks an explainer page against its sources: every figure traces, every section links to an existing heading, nothing loads from outside (exit 0 clean, 1 findings, 2 could not run) |
-| `references/standards-compliance-checklist.md` | How a workflow discovers the project's standards, writes the Standards Compliance Checklist and verifies it after implementation (read by quick-plan, quick-dev and quick-bugfix) |
+| `references/standards-compliance-checklist.md` | How a workflow discovers the project's standards, writes the Standards Compliance Checklist and verifies it after implementation (read by quick-bugfix) |
 | `assets/dashboard.html`, `assets/dashboard.js` | The frozen operator dashboard, its page and its script, copied into every task dir |
 
 ## Key Principles
@@ -49,9 +49,8 @@ All orchestrators follow these principles:
 
 ## Orchestrators Using This Framework
 
-- `development` (bug fixes, enhancements, features), `performance`, `migration`, `research` and
-  `product-design` — through the workflow engine, which runs each one's definition and cites this
-  framework from its node prose
+- `development` (bug fixes, enhancements, features) — through the workflow engine, which runs its
+  definition and cites this framework from its node prose
 
 Library consumers — not orchestrators themselves, but they read and write the same state and artifacts:
 

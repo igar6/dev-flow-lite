@@ -1,14 +1,14 @@
 ---
-name: maister:init
-description: Initialize Maister framework with intelligent project analysis and documentation generation
+name: dev-flow-lite:init
+description: Initialize dev-flow-lite framework with intelligent project analysis and documentation generation
 argument-hint: "[--standards-from=PATH]"
 ---
 
-# Initialize Maister Framework
+# Initialize dev-flow-lite Framework
 
 Initialize `.maister/docs/` with intelligent project analysis and meaningful documentation generation based on actual codebase inspection.
 
-**NOTE**: This skill invokes other skills and subagents at specific phases. Use the **Task tool with `docs-operator` subagent** (subagent_type: `maister:docs-operator`) for all docs-manager operations, and **Task tool** for project-analyzer. Use the **Skill tool** only for standards-discover (Phase 8, the last phase) and, on the update path, standards-update's built-in mode (its last step). The Task tool returns control to this skill after completion; the Skill tool does not.
+**NOTE**: This skill invokes other skills and subagents at specific phases. Use the **Task tool with `docs-operator` subagent** (subagent_type: `dev-flow-lite:docs-operator`) for all docs-manager operations, and **Task tool** for project-analyzer. Use the **Skill tool** only for standards-discover (Phase 8, the last phase) and, on the update path, standards-update's built-in mode (its last step). The Task tool returns control to this skill after completion; the Skill tool does not.
 
 ## Phase Configuration
 
@@ -31,12 +31,12 @@ Initialize `.maister/docs/` with intelligent project analysis and meaningful doc
 
 **If `--standards-from=PATH` is provided:**
 1. Resolve the path (absolute or relative to current working directory)
-2. Check if `PATH/.maister/docs/standards/` exists. If not, inform the user and stop — the specified project doesn't have maister standards initialized.
+2. Check if `PATH/.maister/docs/standards/` exists. If not, inform the user and stop — the specified project doesn't have dev-flow-lite standards initialized.
 3. Store the resolved standards source path for use in Phases 4 and 5.
 
 Check if `.maister/` directory already exists.
 
-**If exists**, use AskUserQuestion — "Maister is already set up here. What now?":
+**If exists**, use AskUserQuestion — "dev-flow-lite is already set up here. What now?":
 - "Update the docs, keep my edits (Recommended)": follow the UPDATE PATH below — survey what is out of date, ask once, change only what is chosen; the standards and the team's own edits stay
 - "Start over: the old docs move to `.maister.backup-<date>/`": move `.maister/` to `.maister.backup-$(date +%Y%m%d-%H%M%S)/` with the Bash tool, then continue with PHASE 2. The docs-operator is told the re-initialization is decided, so it does not ask again
 
@@ -46,7 +46,7 @@ Leaving without changes is the Other answer: stop.
 
 ## PHASE 2: Project Analysis
 
-Invoke `project-analyzer` subagent via the Task tool, with the model and effort `node ${CLAUDE_PLUGIN_ROOT}/skills/workflow-engine/scripts/workflow.mjs dispatch-model --agent=maister:project-analyzer --host=claude` prints just before (`../workflow-engine/references/verbs.md` § *Model and effort on every agent call*; each `docs-operator` call below runs it the same way, with `--agent=maister:docs-operator`).
+Invoke `project-analyzer` subagent via the Task tool, with the model and effort `node ${CLAUDE_PLUGIN_ROOT}/skills/workflow-engine/scripts/workflow.mjs dispatch-model --agent=dev-flow-lite:project-analyzer --host=claude` prints just before (`../workflow-engine/references/verbs.md` § *Model and effort on every agent call*; each `docs-operator` call below runs it the same way, with `--agent=dev-flow-lite:docs-operator`).
 
 **The analyzer runs whatever the project's size.** The analysis is its work: never inspect the codebase in its place, and a small, simple or familiar project is no reason to. Phase 3's confirmation is built from its report, and the same holds for standards-discover's subagents in Phase 8.
 
@@ -72,7 +72,7 @@ The page is one form of up to three properties, each `"type": "string"` — the 
 
 **Step 3 — Which project documents.** AskUserQuestion — "Which project documents should be written? The tech stack is always included.":
 - "Vision, roadmap, tech stack and architecture (Recommended)" — recommended for a standard, frontend-only or backend-only project
-- "Tech stack only" — recommended instead for a monorepo or umbrella
+- "Tech stack only" — recommended instead for a monorepo
 - "Choose individually" — then a multi-select of Vision, Roadmap and Architecture, none marked recommended
 
 Store selections for Phase 6.
@@ -88,7 +88,7 @@ The standards come in groups, one folder each. Which groups fit the project is t
 **Step 2 — Run the resolver.** From the project root, run `node <plugin root>/skills/docs-manager/scripts/standards.mjs groups`, the plugin root two levels above this skill's base directory, written as an absolute path, with:
 - each profile field the resolver takes, as its flag: `--kind`, `--ui`, `--deploy`, and `--data` as a list (`--data=""` for `[]`); a field the profile leaves out gets no flag
 - `--signals` with the ids the analyzer reported found, after Phase 3's corrections; only ids of its eight signals
-- `--monorepo` when the analyzer's architecture type or a correction says monorepo or umbrella
+- `--monorepo` when the analyzer's architecture type or a correction says monorepo
 - with `--standards-from`, `--standards-dir` set to the source path Phase 1 stored
 
 Write every list value in double quotes (`--signals="native-mobile,database"`); bash, PowerShell and cmd.exe all read that the same way. Paths follow init's convention for its other commands, which is the engine's invocation rule: a path holding a space, such as a `--standards-from` source, goes in single quotes. Read its JSON output as printed, whole — never through grep, `Select-String` or another filter, whose flags differ by shell.
@@ -98,7 +98,7 @@ Write every list value in double quotes (`--signals="native-mobile,database"`); 
 
 **Step 3 — The defaults.** The defaults are the `recommended` ids. With `--standards-from`, they are the recommended ids the source holds plus its `custom` folders, as the resolver's `present` list reports them, leaving out one marked `empty`, which holds no standards to copy. A recommended group held there only through pre-change files (`via: "pre-change"`) is taken as the folder holding them.
 
-**Step 4 — One question.** Ask once with AskUserQuestion, the groups, their reasons and their source in the question, such as: "Start with these standards? Always: global and testing. Recommended: mobile (kind: mobile; expo in package.json), data (data: sqlite; a migrations folder). They come from \<the referenced project | Maister's built-in set\> and can be edited later." Each recommended group is named with its `reasons`: a profile field as `field: value`, a signal as the evidence the analyzer gave for it. With `--standards-from`, the question also names a recommended group the source lacks, and each source folder of its own. With `--standards-from`, global and testing are stated as always given only when the source holds them; one the source lacks is named as not held there, like any recommended group, and Phase 7 names it.
+**Step 4 — One question.** Ask once with AskUserQuestion, the groups, their reasons and their source in the question, such as: "Start with these standards? Always: global and testing. Recommended: mobile (kind: mobile; expo in package.json), data (data: sqlite; a migrations folder). They come from \<the referenced project | dev-flow-lite's built-in set\> and can be edited later." Each recommended group is named with its `reasons`: a profile field as `field: value`, a signal as the evidence the analyzer gave for it. With `--standards-from`, the question also names a recommended group the source lacks, and each source folder of its own. With `--standards-from`, global and testing are stated as always given only when the source holds them; one the source lacks is named as not held there, like any recommended group, and Phase 7 names it.
 - "Use them (Recommended)": takes the defaults
 - "Choose individually": offers every group except global and testing, plus the source's own folders, in multi-select questions of at most four options, as one page. Split the options evenly so every question holds two to four (nine as 3, 3, 3); past four questions, a further page follows in the same turn. Each option is labelled with the group's title, and its description says why it was or was not recommended: its reasons, or, for a group in `not_recommended`, that nothing in the profile or the analysis calls for it, or the `outranked` signal precedence set aside. A source folder of its own says it comes from the referenced project. No option is marked recommended. The first question of the first page also offers "None of these", described as no group beyond global and testing, and it counts among that question's two to four. Global and testing stay in the selection as the defaults hold them.
 
@@ -115,30 +115,30 @@ Nothing is written in this phase. Store the selection for Phase 5, and the group
 
 ## PHASE 5: Initialize Documentation Structure
 
-**Invoke `docs-operator` subagent** via Task tool (subagent_type: `maister:docs-operator`, model and effort from `node ${CLAUDE_PLUGIN_ROOT}/skills/workflow-engine/scripts/workflow.mjs dispatch-model --agent=maister:docs-operator --host=claude`, run just before) with prompt — here and in Phase 7, `[check path]` is `<plugin root>/skills/docs-manager/scripts/docs-check.mjs`, the plugin root two levels above this skill's base directory, written as an absolute path. `[standards path]` is `<plugin root>/skills/docs-manager/docs/standards/`, the built-in standards, written the same way as an absolute path, or with `--standards-from` the `[resolved path]/.maister/docs/standards/` Phase 1 stored:
+**Invoke `docs-operator` subagent** via Task tool (subagent_type: `dev-flow-lite:docs-operator`, model and effort from `node ${CLAUDE_PLUGIN_ROOT}/skills/workflow-engine/scripts/workflow.mjs dispatch-model --agent=dev-flow-lite:docs-operator --host=claude`, run just before) with prompt — here and in Phase 7, `[check path]` is `<plugin root>/skills/docs-manager/scripts/docs-check.mjs`, the plugin root two levels above this skill's base directory, written as an absolute path. `[standards path]` is `<plugin root>/skills/docs-manager/docs/standards/`, the built-in standards, written the same way as an absolute path, or with `--standards-from` the `[resolved path]/.maister/docs/standards/` Phase 1 stored:
 
 > "Initialize documentation structure. Standards selection: [folder names from Phase 4]. Standards source path: [standards path]. Copy each selected folder by name, whole, from that path, and no other, with the copy verb of standards.mjs beside the check, never a shell copy. Do NOT copy project templates — only create the project/ directory. Project documentation will be generated in Phase 6 with real content from project analysis. Write one INDEX.md section per copied folder and none for a folder that was not copied. Check: [check path]."
 
 Wait for docs-operator to complete, then continue with Steps 2 and 3 and go on to Phase 6.
 
-**Step 2 — Scaffold project config** (directly — not via docs-operator). `.maister/config.yml` is where a project toggles output and chooses its subagents' models. The blocks below are the normative definition of the keys, their types and their defaults in this edition — write them verbatim, apart from the one `Explore` line the size rule picks.
+**Step 2 — Scaffold project config** (directly — not via docs-operator). `.maister/config.yml` is where a project toggles output and chooses its subagents' models. The blocks below are the normative definition of the keys, their types and their defaults in this version — write them verbatim, apart from the one `Explore` line the size rule picks.
 
 - **No `.maister/config.yml`**: create it (Write tool) with the output keys and then the `subagents` block.
 - **A `config.yml` with no top-level `subagents:` key** (a line beginning `subagents:`; a commented one does not count): append the `subagents` block at the end of the file, after one blank line, and change no other line of it.
 - **A `config.yml` that has a `subagents:` key**: leave the file as it is.
 
 ```yaml
-# Maister project configuration.
+# dev-flow-lite project configuration.
 # html_output — generate the operator dashboard (dashboard.html + dashboard-data.js,
 # auto-opened in your browser) and the document pages the engine draws from the
-# markdown (.html twins of spec, implementation plan, verification, and
-# research/design outputs). Set to false for
+# markdown (.html twins of spec, implementation plan and verification
+# outputs). Set to false for
 # markdown-only runs. Markdown artifacts, their TL;DR summary blocks, and
 # orchestrator-state.yml are produced regardless. Default: true.
 html_output: true
 
 # mockup_format — how UI mockups are rendered when a workflow generates them
-# (development's ui-mockups node, product-design's sketches and screens nodes, or /maister:mockup-studio).
+# (development's ui-mockups node, or /dev-flow-lite:mockup-studio).
 # A mockup turn reads it when no format is passed.
 #   html  (default): HTML pages and a version gallery page, written as .html files to open.
 #   ascii          : terminal ASCII mockups via the ascii-mockup-generator agent (no Node/browser needed).
@@ -147,19 +147,20 @@ html_output: true
 mockup_format: html
 ```
 
-The `subagents` block holds maister's built-in values, written out so the team sees and edits what applies:
+The `subagents` block holds dev-flow-lite's built-in values, written out so the team sees and edits what applies:
 
 ```yaml
-# subagents — which model and effort maister's subagents run on, per host. These are
-# maister's built-in values; an agent no entry names runs on your session's model.
+# subagents — which model and effort dev-flow-lite's subagents run on, per host. These are
+# dev-flow-lite's built-in values; an agent no entry names runs on your session's model.
 # A run freezes this block when it starts, so an edit applies to the next run.
 subagents:
+  # depth: 3                  # 1 (cheapest) to 5 (most careful): one number for every agent below; /dev-flow-lite:config explains each level
   tiers:                       # the ladder; a task group's planner tier picks a rung
     light:    { claude: haiku,  copilot: claude-haiku-5.5, effort: high }
     standard: { claude: sonnet, copilot: claude-sonnet-5.5 }
     deep:     { claude: opus,   copilot: claude-opus-5.5, premium: true }  # Copilot bills it 15x
   agents:
-    Explore: { tier: light }   # the codebase scouts maister starts
+    Explore: { tier: light }   # the codebase scouts dev-flow-lite starts
     project-analyzer: { tier: light }
     # the docs operator and the standards scans: your session's model on Claude Code, standard on Copilot
     docs-operator: { tier: { claude: inherit, copilot: standard } }
@@ -184,12 +185,9 @@ subagents:
   workflows:                   # the verification fix loops' fixes run on your session's model
     development: { nodes: { verification: { agents: { task-group-implementer: { model: inherit } } } } }
     performance: { nodes: { verification: { agents: { task-group-implementer: { model: inherit } } } } }
-    migration: { nodes: { issue-resolution: { agents: { task-group-implementer: { model: inherit } } } } }
-    # research:                # entries for one workflow only
-    #   agents: { information-gatherer: { preset: scout } }
   # presets:                   # named model + effort pairs to pin an agent to
   #   scout: { claude: haiku, copilot: gpt-6-luna, effort: low }
-  # default: { tier: standard }  # every agent no entry names, here or in maister's own table
+  # default: { tier: standard }  # every agent no entry names, here or in dev-flow-lite's own table
 # Copilot cells are model ids as /model lists them; Claude cells are haiku, sonnet, opus or fable;
 # inherit, in a cell or as an entry's model, is your session's model.
 # effort is low, medium, high, xhigh or max; inherit sends none. An entry's own effort beats its rung's.
@@ -240,7 +238,7 @@ Write each file to `.maister/docs/project/`.
 
 ## PHASE 7: Validate
 
-**Step 1**: Invoke `docs-operator` subagent via Task tool (subagent_type: `maister:docs-operator`, model and effort from `node ${CLAUDE_PLUGIN_ROOT}/skills/workflow-engine/scripts/workflow.mjs dispatch-model --agent=maister:docs-operator --host=claude`, run just before) with prompt:
+**Step 1**: Invoke `docs-operator` subagent via Task tool (subagent_type: `dev-flow-lite:docs-operator`, model and effort from `node ${CLAUDE_PLUGIN_ROOT}/skills/workflow-engine/scripts/workflow.mjs dispatch-model --agent=dev-flow-lite:docs-operator --host=claude`, run just before) with prompt:
 
 > "Refresh INDEX.md with the project documentation written in Phase 6 as changed. Check: [check path]. Then verify CLAUDE.md is properly integrated with .maister/docs/ documentation."
 
@@ -250,14 +248,14 @@ Wait for docs-operator to complete, then immediately continue with Step 2.
 - Project analysis results (type, language, framework, architecture), and the project description as written when Phase 3 did not ask it
 - Structure created (tree with check marks for created items)
 - Documentation status (which docs generated, which standards initialized)
-- Standards not copied: run the resolver again with Phase 4's flags plus `--chosen="<the selection Phase 5 copied>"` and read `not_copied` from its JSON output as printed, whole — never through grep, `Select-String` or another filter, whose flags differ by shell. It lists each group Phase 4 recommended that was not copied — deselected, or not held by the referenced project. Name exactly those, one line each with the command that adds it later, `/maister:standards-discover --scope=<group>`; a group Phase 4 never recommended is not named, nor any group the list does not hold, and the line is left out when `not_copied` is empty, as it is when every recommended group was copied
-- Project config: whether `.maister/config.yml` was created, had the `subagents` block appended, or already held a `subagents` block and was left alone; the file count and the `Explore` tier it chose; and the `subagents` block written or appended, as written. Note that the block governs the agent calls maister makes; the explore agents a host's own plan mode starts are outside it
+- Standards not copied: run the resolver again with Phase 4's flags plus `--chosen="<the selection Phase 5 copied>"` and read `not_copied` from its JSON output as printed, whole — never through grep, `Select-String` or another filter, whose flags differ by shell. It lists each group Phase 4 recommended that was not copied — deselected, or not held by the referenced project. Name exactly those, one line each with the command that adds it later, `/dev-flow-lite:standards-discover --scope=<group>`; a group Phase 4 never recommended is not named, nor any group the list does not hold, and the line is left out when `not_copied` is empty, as it is when every recommended group was copied
+- Project config: whether `.maister/config.yml` was created, had the `subagents` block appended, or already held a `subagents` block and was left alone; the file count and the `Explore` tier it chose; and the `subagents` block written or appended, as written. Note that the block governs the agent calls dev-flow-lite makes; the explore agents a host's own plan mode starts are outside it
 - Project profile: whether the `project:` block was written or appended, or an existing one was left alone; the block written, as written, with each field it left commented out and any `warning:` line, and a line asking the user to fill in those fields, since they decide which checks the reviewers apply; and that a run freezes the profile when it starts, so a correction reaches the next run
 - Key findings (strengths, opportunities)
 - Next steps:
   1. Review generated documentation
   2. Customize for your team
-  3. Start development with `/maister:work`
+  3. Start development with `/dev-flow-lite:work`
   4. Keep the documents current; INDEX.md is refreshed for you, never edited by hand
 
 ---
@@ -277,7 +275,7 @@ After completion, display a brief summary of how many findings were discovered a
 
 For a project that already has `.maister/`. It brings the config, the project profile and the four project documents init writes — vision, roadmap, tech stack and architecture — up to date with the code and with what this version of init writes, without losing the team's edits. Three rules hold throughout:
 - **Only additions are recommended**: a missing key, block, profile field or project document. An existing config value, profile field or document changes only through a choice made for that one line or file.
-- **Init writes no standard.** Nothing under `standards/` is copied or rewritten by init. A group the resolver recommends and `standards/` lacks is pointed at `/maister:standards-discover --scope=<group>`. The built-in rules changed since the setup was made are only counted here; reviewing them is standards-update's built-in mode, which init starts as its last step only when the person chooses it.
+- **Init writes no standard.** Nothing under `standards/` is copied or rewritten by init. A group the resolver recommends and `standards/` lacks is pointed at `/dev-flow-lite:standards-discover --scope=<group>`. The built-in rules changed since the setup was made are only counted here; reviewing them is standards-update's built-in mode, which init starts as its last step only when the person chooses it.
 - **Other documents are only indexed.** Markdown the team added under `.maister/docs/` beyond the four is never rewritten, refreshed or called stale; Step 4 gives an unindexed one its entry. The index is never built from the documents' own metadata.
 
 **Step 1 — Survey.** Read-only: nothing is written in this step.
@@ -289,8 +287,8 @@ For a project that already has `.maister/`. It brings the config, the project pr
 
    A key the file sets that the shipped blocks do not hold is the team's, and is left alone. Then run `node <plugin root>/skills/workflow-engine/scripts/workflow.mjs validate --definition=<plugin root>/skills/workflow-engine/workflows/development.yml` from the project root and keep its `subagents-` and `project-profile:` warnings: one on a line the shipped block or the analysis gives a replacement for is offered like a differing value; any other is a finding.
 3. **Profile.** Compare the `project:` block with the profile the analysis supports, by Phase 5 Step 3's table and its evidence rules. A field the block lacks, leaves empty or holds commented out, and the analysis settles, is an addition. A field the block sets and the analysis contradicts is offered, never recommended. A field the analysis cannot settle is a finding naming what it asks.
-4. **Project documents.** Vision, roadmap, tech stack and architecture under `.maister/docs/project/`. A missing one is an addition, recommended — for a monorepo or umbrella only the tech stack, the others offered, as in Phase 3 Step 3. A present one is read against the analysis, and each statement the analysis contradicts — a framework replaced, a version moved, a component gone — is collected as the passage and its correction; a document with any is a refresh offer, never recommended. No other document is compared.
-5. **Standards.** Run `node <plugin root>/skills/docs-manager/scripts/standards.mjs groups` from the project root, as Phase 4 does, with this analysis's `--signals` and `--monorepo` and no profile flag, so it reads the `project:` block as written. Each group in its `absent` list is a finding, with its `/maister:standards-discover --scope=<group>` command. A group whose rules an older setup keeps elsewhere counts as present, as the resolver reports it: data held in `backend/models.md`, `migrations.md` or `queries.md`. It passes only ids of the eight signals, and handles a refusal and an internal failure as Phase 4 Step 2 does. Then run `node <plugin root>/skills/docs-manager/scripts/standards.mjs built-in candidates` from the project root, with `--add-groups` set to the `absent` ids (`--add-groups=""` when none), the same `--signals` and `--monorepo`, and no profile flag. Its `counts` are the built-in changes: `candidates`, of which `recommended` (rules nobody edited, and new rules) and `edited` (rules the team edited, and rules folded into one). Nothing is written and nothing records them. A refusal: correct the input and run once more. An internal failure is a finding naming its cause, and no review is offered.
+4. **Project documents.** Vision, roadmap, tech stack and architecture under `.maister/docs/project/`. A missing one is an addition, recommended — for a monorepo only the tech stack, the others offered, as in Phase 3 Step 3. A present one is read against the analysis, and each statement the analysis contradicts — a framework replaced, a version moved, a component gone — is collected as the passage and its correction; a document with any is a refresh offer, never recommended. No other document is compared.
+5. **Standards.** Run `node <plugin root>/skills/docs-manager/scripts/standards.mjs groups` from the project root, as Phase 4 does, with this analysis's `--signals` and `--monorepo` and no profile flag, so it reads the `project:` block as written. Each group in its `absent` list is a finding, with its `/dev-flow-lite:standards-discover --scope=<group>` command. A group whose rules an older setup keeps elsewhere counts as present, as the resolver reports it: data held in `backend/models.md`, `migrations.md` or `queries.md`. It passes only ids of the eight signals, and handles a refusal and an internal failure as Phase 4 Step 2 does. Then run `node <plugin root>/skills/docs-manager/scripts/standards.mjs built-in candidates` from the project root, with `--add-groups` set to the `absent` ids (`--add-groups=""` when none), the same `--signals` and `--monorepo`, and no profile flag. Its `counts` are the built-in changes: `candidates`, of which `recommended` (rules nobody edited, and new rules) and `edited` (rules the team edited, and rules folded into one). Nothing is written and nothing records them. A refusal: correct the input and run once more. An internal failure is a finding naming its cause, and no review is offered.
 6. **Index.** Run the check (Phase 5's `[check path]`) from the project root. Its failures — unindexed documents, dead or duplicate entries, conflict markers, no index — are findings Step 4 repairs.
 
 **Step 2 — One decision.** One AskUserQuestion, carrying the whole survey in the question: every proposed change by area (config, profile, project documents), one line each, marked recommended or offered, each offer saying what it would change; then the findings with nothing to choose, stated, not asked — the index check's failures, the missing standards groups, "N built-in standard changes (R for rules nobody edited and new rules, E asked one at a time: rules the team edited, and rules folded into one), offered for review after this question", the validate warnings with no replacement and the profile fields the analysis could not settle; then whatever the analyzer was unsure of that a proposal rests on; and that INDEX.md and the CLAUDE.md pointer are repaired whatever the answer. An absent group's finding adds that the review offers its built-in rules too, beside the discover command, which finds the project's own conventions. Options:
@@ -325,8 +323,8 @@ A form of one property, `"type": "string"`, a choice of its options: `oneOf` ent
 - Kept: each offer declined or not taken, and each change given as text to paste
 - Remaining drift: the validate warnings with no replacement, and the profile fields the analysis could not settle
 - INDEX.md: what the refresh changed, and the check's result
-- Each missing standards group with its `/maister:standards-discover --scope=<group>` command
-- Built-in standards: the count Step 1 found, and that the review follows now, or that it was declined, with `/maister:standards-update --built-in` to run it later; or that the built-in standards are current. Nothing records the count.
+- Each missing standards group with its `/dev-flow-lite:standards-discover --scope=<group>` command
+- Built-in standards: the count Step 1 found, and that the review follows now, or that it was declined, with `/dev-flow-lite:standards-update --built-in` to run it later; or that the built-in standards are current. Nothing records the count.
 - That a run freezes the config and the profile when it starts, so a change reaches the next run
 
 **Step 6 — The built-in review.** Only when the review was chosen: invoke the `standards-update` skill via the Skill tool with `--built-in --add-groups="<the ids Step 1 passed>" --signals="<the ids Step 1 passed>"`, and `--monorepo` when Step 1 passed it. It asks its own questions and writes through docs-operator. After it completes, one line: what it applied and kept, as it gave them, never a recount.

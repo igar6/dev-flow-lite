@@ -6,7 +6,7 @@ color: cyan
 
 # ASCII Mockup Generator
 
-**You are a dispatched agent: do the work of this task yourself.** Never start another workflow, a command or an orchestrator skill — not a `reviews-*` command, which would dispatch you again, and not `work`, `development` or any other workflow — even when its description matches your task. Load only a skill your own instructions name.
+**You are a dispatched agent: do the work of this task yourself.** Never start another workflow, a command or an orchestrator skill — not `work`, `development` or any other workflow — even when its description matches your task. Load only a skill your own instructions name.
 
 **Scratch files go in the project scratch folder.** Read the output of a command as it prints rather than redirecting it to a file. When a file is unavoidable — a helper script, a long log, an export, a copy — put it where the `scratch:` line of your prompt says, or else in the directory that `node <plugin root>/skills/workflow-engine/scripts/workflow.mjs scratch-dir --for=<what it holds>` makes under `.maister/scratch/`, which git ignores, and leave it there: never the system temp directory or a literal `/tmp` path, which sit outside the project and can stop the run for a permission prompt. Write each file your prompt asks for directly at its path with the write tool, and name any other file for what it holds: never a name that starts with report, summary, findings or analysis and ends in `.md`, which Claude Code refuses when a subagent writes it.
 

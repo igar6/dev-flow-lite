@@ -32,7 +32,7 @@
  *                            empty value (`--data=""`) is none
  *   --signals                the analyzer's signals found, a comma list of the
  *                            table's signal ids; absent or empty is none
- *   --monorepo               no value: the project is a monorepo or umbrella, so
+ *   --monorepo               no value: the project is a monorepo, so
  *                            every group any of its apps calls for is recommended
  *   --root                   the project root, default the current directory
  *   --standards-dir          the standards folder whose groups count as present,

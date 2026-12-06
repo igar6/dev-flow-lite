@@ -55,8 +55,7 @@ the files are there before this node completes.
 
 Before treating an answer as settled, apply the fact-or-choice test (engine `references/in-node-questions.md`, *A fact is what no answer would change*).
 
-**With question sets** (clarification, `clarifications`): asked through the cockpit, in this
-node's first request.
+**With question sets** (clarification, `clarifications`): in this node's first request.
 
 **Without question sets** (`clarifications`): none is asked, and
 the analysis's own answers stand. The file is written and
@@ -64,13 +63,13 @@ the analysis's own answers stand. The file is written and
 ask; what the analysis could not settle about hotspots or goals is recorded in
 the file as unsettled rather than guessed at.
 
-**With question sets** (`profiling-data`): asked through the cockpit, in the
+**With question sets** (`profiling-data`): in the
 same request as the clarifications; its "Yes" option says the files must be in
-the folder before answering, because the node does not wait after it resumes.
+the folder before answering.
 
 **Without question sets** (`profiling-data`): no profiling data,
 and the run proceeds on static analysis alone, recorded as a `by: default`
-decision. Never wait for files under a driver — nobody can drop them.
+decision.
 
 **Writes.** `clarifications` is this step's own, not the skill's: save the
 clarification answers to `analysis/clarifications.md`, then set
@@ -161,12 +160,11 @@ preview says what it measures and where.
 <!-- /rich-picker -->
 <!-- plain-picker
 The page is one call of three properties, from `gate-brief --ask --patch-file`
-(`references/in-node-questions.md` § *When a question suspends*), which puts each option's reason in its
+(`references/in-node-questions.md` § *A question set's fields*), which puts each option's reason in its
 property's description, since the tool shows no option descriptions.
 -->
 
-**With question sets** (`optimization-priorities`): asked through the cockpit,
-in this node's first request; "Choose individually" would
+**With question sets** (`optimization-priorities`): in this node's first request; "Choose individually" would
 need a round per bottleneck, so it is not offered.
 
 **Without question sets** (`optimization-priorities`): the
@@ -212,7 +210,7 @@ structured result gives them, to `verification/spec-audit-findings.json`, each
 finding's `id` the auditor's `name`, and build the set with
 `node ${CLAUDE_PLUGIN_ROOT}/skills/workflow-engine/scripts/workflow.mjs finding-brief --state=<task path>/orchestrator-state.yml --node=spec-audit --findings-file=verification/spec-audit-findings.json`, which prints the set. The file is one object, `{"findings": [{"id", "severity", "title", "evidence", "options", "recommended", "reason"}]}`, never a bare list (the engine's `references/in-node-questions.md` § *Findings that need a decision* spells each key).
 
-**With question sets** (`spec-audit-findings`): asked through the cockpit as
+**With question sets** (`spec-audit-findings`): asked as
 this node's first request, with the audit report and every fix written first.
 
 **Without question sets** (`spec-audit-findings`): nothing is asked. A finding
@@ -327,7 +325,7 @@ each issue's `id` the verifier's `name`, and build the set with `finding-brief`
 for this node. The gate after this node offers no revise, so a change the user
 picks is taken here.
 
-**With question sets** (`verification-findings`): asked through the cockpit as
+**With question sets** (`verification-findings`): asked as
 this node's first request in its attempt, with the verification report and every
 fix so far written first.
 
@@ -335,7 +333,7 @@ fix so far written first.
 the policy does not class stays open as an `open` risk; a classed one takes the
 outcome the classing write gives it.
 
-**With question sets** (`verification-fix-loop`): asked through the cockpit when
+**With question sets** (`verification-fix-loop`): asked when
 it recommends "One more round" (or only info is left), with the verification
 report and every fix so far written first — after the finding questions, as a
 follow-up round; once the attempt's rounds are spent, nothing is asked and the
@@ -408,9 +406,9 @@ the run's candidates file, and always runs.
    records — the implementers' and the fix loop's. When there are any, first
    run `node ${CLAUDE_PLUGIN_ROOT}/skills/standards-update/scripts/candidates.mjs queue --skip=<task path>`
    from the project root: the open candidates earlier runs left, one line each.
-   Then invoke `docs-operator` once (subagent_type `maister:docs-operator`, with the model
+   Then invoke `docs-operator` once (subagent_type `dev-flow-lite:docs-operator`, with the model
    and effort
-   `node ${CLAUDE_PLUGIN_ROOT}/skills/workflow-engine/scripts/workflow.mjs dispatch-model --agent=maister:docs-operator --host=claude --state=<task path>/orchestrator-state.yml --node=finalization`
+   `node ${CLAUDE_PLUGIN_ROOT}/skills/workflow-engine/scripts/workflow.mjs dispatch-model --agent=dev-flow-lite:docs-operator --host=claude --state=<task path>/orchestrator-state.yml --node=finalization`
    prints,
    the engine's `references/verbs.md` § *Model and effort on every agent call*): "Consolidate standard candidates.
    Candidates: [each work-log line, with the group or fix it came from]. Open
@@ -458,19 +456,14 @@ seen it, each lesson it attached to an earlier run's candidate with how many
 runs have now seen it, each merge it made, each already-held line, how many new lessons were
 dropped over the cap of five and, when consolidation failed, that line too —
 never retold, merged or left out; **Next** ends, after the fresh-session
-suggestion, with one line more: `/maister:standards-update`, run with no
+suggestion, with one line more: `/dev-flow-lite:standards-update`, run with no
 argument in this session or a fresh one, which offers this run's candidates and
 asks where each goes. One line for all of them, never one per candidate; with
 no candidates there is no such line.
 
-**No close-out while a choice is held**. When the freeze recorded
-`orchestrator.classes_questions`, this node runs `gate-brief --node=held-approval` before its
-closing patch and before any close-out, as the engine's `references/gates.md` § *Ending a dispatched run* says, and
-closes as that section's outcomes direct.
+**No close-out while a choice is held**: when the freeze recorded
+`orchestrator.classes_questions`, this node runs
+`gate-brief --node=held-approval` before its closing patch,
+and acts on its outcome as the engine's `references/gates.md` § *The closing checkpoint `held-approval`*
+says.
 
-**Under a dispatch driver, publish the close-out through the outbox close-out
-verb before this node ends** — the grade and the summary the seed's close-out
-contract asks for, drawn from the executive summary above. The engine refuses a
-dispatched run that reaches its end with no close-out in the outbox
-(`RUN-FAILED: closeout-unpublished`). Under a terminal driver there is no
-outbox, and step 6 is what the operator gets instead.

@@ -8,8 +8,7 @@
  * and a resume's `resume-check` — open it themselves, and no prose does.
  *
  * Only a run a person watches from the terminal opens anything: a driver that
- * is absent or `terminal`. A cockpit shows the run its own way and a dispatch
- * worker has nobody in front of it. A run with `html_output` off has no page to
+ * is absent or `terminal`. A run with `html_output` off has no page to
  * open, and neither does one whose page is not on disk.
  *
  * How a page opens, and the environment's opt-out, are `lib/open-file.mjs`.
@@ -32,8 +31,8 @@ const VIEWER = 'dashboard.html';
 
 /**
  * The absolute path of the dashboard to open for the run whose parsed state is
- * `doc` in `runDir`, or null when the run opens none: its driver is a cockpit
- * or a dispatch, `html_output` is off, or the page is not there.
+ * `doc` in `runDir`, or null when the run opens none: its driver is not the terminal,
+ * `html_output` is off, or the page is not there.
  */
 export function dashboardToOpen(doc, runDir) {
   if (!isTerminalDriver(doc) || !htmlOutput(doc)) return null;

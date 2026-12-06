@@ -3,8 +3,8 @@
  * question of the reviewing node's question set.
  *
  * Why this module exists. A node that runs a review used to turn each finding
- * into a question itself, so what the terminal asked and what a cockpit was
- * sent were two model-written texts, and a finding could reach the operator as
+ * into a question itself, so what the terminal asked and what was written
+ * down were two model-written texts, and a finding could reach the operator as
  * an open "what now?" with no choices. The reviewer now writes its findings as
  * data — each with the fix it proposes and up to two alternatives — and this
  * verb checks that file and builds the set from it, adding the one choice every

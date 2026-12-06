@@ -34,7 +34,7 @@ checklist (or the no-standards note below).
 ## When there are no standards
 
 If `.maister/docs/INDEX.md` does not exist, work normally and note, in the plan or the summary:
-"No Maister standards found. Consider running `/maister:init`."
+"No dev-flow-lite standards found. Consider running `/dev-flow-lite:init`."
 
 ## Verifying the checklist
 

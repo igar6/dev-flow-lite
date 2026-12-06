@@ -1,5 +1,5 @@
 ---
-name: maister:work
+name: dev-flow-lite:work
 description: Unified entry point — auto-classifies tasks and routes to appropriate workflow. ALWAYS execute when invoked via slash command.
 ---
 
@@ -37,7 +37,7 @@ Auto-classifies tasks and routes to the appropriate workflow orchestrator. Suppo
 # New task (auto-classifies)
 /work "Fix login timeout error on mobile devices"
 /work "Add user authentication with email/password"
-/work "Improve dashboard loading performance"
+/work "Show the last login time on the dashboard"
 
 # From issue tracker
 /work "#456"
@@ -55,15 +55,11 @@ Auto-classifies tasks and routes to the appropriate workflow orchestrator. Suppo
 
 | Classification | Routes To (Skill) |
 |----------------|-------------------|
-| development | `maister:development` |
-| performance | `maister:performance` |
-| migration | `maister:migration` |
-| research | `maister:research` |
-| product-design | `maister:product-design` |
-| workflow (one the project defines) | `maister:run` |
+| development | `dev-flow-lite:development` |
+| performance | `dev-flow-lite:performance` |
+| workflow (one the project defines) | `dev-flow-lite:run` |
 
-A project's own workflows — definitions in `.maister/workflows/` — are candidates beside the five
-types: Step 3 lists them and the classifier may choose one, which then runs by name.
+A project's own workflows — definitions in `.maister/workflows/` — are candidates beside development and performance: Step 3 lists them and the classifier may choose one, which then runs by name.
 
 ---
 
@@ -93,24 +89,18 @@ types: Step 3 lists them and the classifier may choose one, which then runs by n
 
 1. Read `orchestrator-state.yml` from task folder.
 
-   **A run started by name** carries a `workflow:` block whose `workflow.name` is none of the five
-   types in the table below. Its folder is that name, which no row maps, so do not look it up:
-   invoke `maister:run` with the Skill tool and the task path as `args`. That skill reads the name,
+   **A run started by name** carries a `workflow:` block whose `workflow.name` is neither `development` nor `performance`. Its folder is that name, which no row maps, so do not look it up:
+   invoke `dev-flow-lite:run` with the Skill tool and the task path as `args`. That skill reads the name,
    overlays and profile from the state and resumes the run; the rest of this step does not apply.
 
-   **No `workflow:` block under `development/`, `performance/`, `migrations/`, `research/` or
-   `product-design/`** means the task was started on the 2.x plugin. Skip the status menu and route it straight to its
-   orchestrator (step 5) with the task path: the workflow engine refuses it before anything runs,
-   and its message — where to finish the task — is the answer to relay.
+   **No `workflow:` block** means the task was started by an older plugin and cannot be resumed.
+   Say so in one line and stop.
 2. Determine workflow type from folder path:
 
 | Folder | Workflow Type |
 |--------|--------------|
 | `development/` | development |
 | `performance/` | performance |
-| `migrations/` | migration |
-| `research/` | research |
-| `product-design/` | product-design |
 
 3. Read the run's status from the state: `task.status` (in progress, completed, stopped or
    failed) and, for a failed or stopped run, the step it ended on — the first node in
@@ -127,9 +117,9 @@ types: Step 3 lists them and the classifier may choose one, which then runs by n
 | Completed | "\<Title\> is finished. What next?" — "Start a follow-up development task (Recommended)" / "Show what this run produced" |
 | Stopped | As completed, the question saying where it stopped: "\<Title\> was stopped at \<step\>; a stopped run does not resume. What next?" |
 
-   A follow-up starts `maister:development` with a description that names the finished run; "Show
+   A follow-up starts `dev-flow-lite:development` with a description that names the finished run; "Show
    what this run produced" lists the run's artifacts and dashboard and ends. "Leave it" ends with
-   one line saying how to resume later (`/maister:work <task folder>`).
+   one line saying how to resume later (`/dev-flow-lite:work <task folder>`).
 
 No workflow offers a phase restart or fresh attempts. Every one runs on the workflow engine,
 which resumes by recomputing which nodes are ready from frozen state: there is no mid-graph entry
@@ -140,13 +130,12 @@ an operator asks for either, say so plainly; re-entry is planned for the engine.
 
 ```
 Use Skill tool:
-  skill: "maister:[orchestrator-name]"
+  skill: "dev-flow-lite:[orchestrator-name]"
   args: "[task_path] [flags]"
 ```
 
 Examples:
-- Resume development: `skill: "maister:development"` with `args: ".maister/tasks/development/2025-10-23-fix"`
-- Resume product-design: `skill: "maister:product-design"` with `args: ".maister/tasks/product-design/2025-10-26-onboarding"`
+- Resume development: `skill: "dev-flow-lite:development"` with `args: ".maister/tasks/development/2025-10-23-fix"`
 
 Pass only the flags the workflow's resume signature lists — see **Resume Skill Reference** below.
 
@@ -154,17 +143,16 @@ Pass only the flags the workflow's resume signature lists — see **Resume Skill
 
 **For new task descriptions:**
 
-0. **List the project's own workflows.** Invoke `maister:run` with the Skill tool and
+0. **List the project's own workflows.** Invoke `dev-flow-lite:run` with the Skill tool and
    `args: "--list"`; it prints the workflows the project defines — each one's name, title and
-   summary — and starts nothing. Keep the entries not marked as a chain (chains are started from
-   maister cockpit) and not marked broken. When none remain, classify among the five types as
-   usual.
+   summary — and starts nothing. Keep the entries not marked broken. When none remain, classify as
+   development.
 
-1. **Invoke task-classifier subagent** to rank the workflow types. First run `node ${CLAUDE_PLUGIN_ROOT}/skills/workflow-engine/scripts/workflow.mjs dispatch-model --agent=maister:task-classifier --host=claude` and give the call the model and effort it prints, leaving out a field printed as `omit`; a field the host refuses is dropped and the call sent again, with one line in your reply saying so:
+1. **Invoke task-classifier subagent** to rank the workflow types. First run `node ${CLAUDE_PLUGIN_ROOT}/skills/workflow-engine/scripts/workflow.mjs dispatch-model --agent=dev-flow-lite:task-classifier --host=claude` and give the call the model and effort it prints, leaving out a field printed as `omit`; a field the host refuses is dropped and the call sent again, with one line in your reply saying so:
 
 ```
 Use Task tool:
-  subagent_type: "maister:task-classifier"
+  subagent_type: "dev-flow-lite:task-classifier"
   description: "Classify task type"
   prompt: |
     Classify this task into a workflow type. The task, exactly as the person
@@ -173,7 +161,7 @@ Use Task tool:
     [task description]
     --- end of task ---
     [When step 0 kept any:] The project's own workflows, candidates beside
-    the five types: [one line each — name, title, summary].
+    development and performance: [one line each — name, title, summary].
     Return structured YAML classification result.
 ```
 
@@ -183,7 +171,7 @@ Use Task tool:
 
 2. **Route once, asking at most once:**
 
-   - **High confidence (80% or more), a built-in type**: route without asking, with one line:
+   - **High confidence (80% or more), development or performance**: route without asking, with one line:
      "Starting \<Workflow\>: \<reason\>" — "Starting Development: it fixes a bug in the login
      timeout."
    - **A project workflow** (`type: workflow`): ask once, whatever the confidence — the user may
@@ -192,13 +180,12 @@ Use Task tool:
      a built-in workflow" (then the question below, without project workflows).
    - **Otherwise** (lower confidence, a compound description): one question. The classifier's
      `type` first as "(Recommended)" with its reason as the description, then up to three
-     `alternatives`, each with its reason; any type left out is named in the question ("…or say
-     Migration or Product Design"), so every route stays one answer away. A compound description
+     `alternatives`, each with its reason; every route stays one answer away. A compound description
      asks which part to start with, the first recommended, and names splitting in the question.
    - **`needs_description`**: ask the no-argument question of Step 1.
 
-3. **Start the workflow** with the Skill tool — `maister:<type>` with the description as `args`,
-   or `maister:run` with `args` holding the workflow's name on the first line and the description
+3. **Start the workflow** with the Skill tool — `dev-flow-lite:<type>` with the description as `args`,
+   or `dev-flow-lite:run` with `args` holding the workflow's name on the first line and the description
    on the lines after it for a project workflow. Either way the description goes word for word,
    as the person typed it: every line break, quote and backslash kept, never put in quotes or
    escaped.
@@ -210,8 +197,7 @@ Use Task tool:
 ### Classification Fails
 
 When the classifier returns an error, ask once: "Which workflow fits this task? (The task could
-not be classified automatically.)" — Development (Recommended), Performance, Research and
-Migration as options with a one-line description each, Product Design and any project workflows
+not be classified automatically.)" — Development (Recommended) and Performance as the options, and any project workflows
 named in the question. Route the answer as Step 3 does.
 
 ### User Cancels
@@ -221,8 +207,8 @@ Display:
 "Task cancelled. You can:
 - Run /work again when ready
 - Use specific workflow commands directly:
-  /maister:development, /maister:performance, etc.
-- Run one of your own workflows by name: /maister:run <name>"
+  /dev-flow-lite:development, /dev-flow-lite:performance
+- Run one of your own workflows by name: /dev-flow-lite:run <name>"
 ```
 
 ---
@@ -231,17 +217,13 @@ Display:
 
 | Workflow Type | Skill | Args |
 |---------------|-------|------|
-| development | `maister:development` | `[path]` |
-| performance | `maister:performance` | `[path]` |
-| migration | `maister:migration` | `[path]` |
-| research | `maister:research` | `[path]` |
-| product-design | `maister:product-design` | `[path]` |
-| any other workflow, started by name | `maister:run` | `[path]` |
+| development | `dev-flow-lite:development` | `[path]` |
+| performance | `dev-flow-lite:performance` | `[path]` |
+| any other workflow, started by name | `dev-flow-lite:run` | `[path]` |
 
 Every workflow runs on the workflow engine, which resumes by recomputing the ready set from
 frozen state. Mid-graph entry and attempt counters have no expression there, so `--from=PHASE` and
-`--reset-attempts` are declined by name rather than silently ignored, and a task directory started
-on the 2.x plugin is refused with a message that says where to finish it.
+`--reset-attempts` are declined by name rather than silently ignored.
 
 ---
 

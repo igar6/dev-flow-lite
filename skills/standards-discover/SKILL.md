@@ -1,5 +1,5 @@
 ---
-name: maister:standards-discover
+name: dev-flow-lite:standards-discover
 description: Discover coding standards from project configuration files, code patterns, documentation, and external sources (PRs, CI/CD)
 ---
 
@@ -64,7 +64,7 @@ Any other `--scope` value is refused in Phase 1, before any scan, naming the val
 ### Phase 1: Planning & Initialization
 
 1. **Parse options** from command arguments
-2. **Check prerequisites**: Verify `.maister/docs/` exists. If not, ask once — "Set up Maister first? (runs the setup, then this)": "Set it up (Recommended)" runs `maister:init` with the Skill tool, which ends by running a full discovery; "Not now" stops here, and so does any other answer
+2. **Check prerequisites**: Verify `.maister/docs/` exists. If not, ask once — "Set up dev-flow-lite first? (runs the setup, then this)": "Set it up (Recommended)" runs `dev-flow-lite:init` with the Skill tool, which ends by running a full discovery; "Not now" stops here, and so does any other answer
 2.5. **Read the groups** with `node <plugin root>/skills/docs-manager/scripts/standards.mjs groups` from the project root, the plugin root two levels above this skill's base directory, as a command of its own. Its `groups` list (each id, title and filter) and the `custom` entries of its `present` list are the group list. A `--scope` that is neither `full`, `quick`, one of those groups nor one of those folders stops here, naming the valid values. A failure of the call stops discovery with its message.
 3. **Read existing standards** from `.maister/docs/INDEX.md` to identify updates vs creates and avoid duplicates; Phase 6 reads the rules of the files a finding lands in, to find the ones it contradicts
 4. **Check the external sources** — unless `--skip-external` is set or the scope is `quick` — with `node <base directory>/scripts/external-sources.mjs` from the project root (this skill's base directory, as an absolute path). Its JSON says whether the external phase has anything to read (`scan`): pull requests through a signed-in `gh` and a git remote, CI configuration, or pre-commit hooks, and why pull requests are or are not readable. A missing or signed-out `gh` is a reported state, not an error. With `scan` false, Phase 5 is skipped, and Phase 9 names it with the reason
@@ -91,7 +91,7 @@ Each phase's brief is a template under this skill's base directory: which source
 | 4: Documentation | scope != `quick` | `references/docs-extractor-prompt.md` |
 | 5: External Sources | `--skip-external` not set, scope != `quick`, and the external sources check found something to read | `references/external-analyzer-prompt.md` |
 
-**Step 3: Launch subagents in parallel** — Use the Task tool with `subagent_type: maister:standards-scanner` for each phase. Its prompt is these lines, each filled in, and no part of the brief itself — never pasted, reworded or summed up:
+**Step 3: Launch subagents in parallel** — Use the Task tool with `subagent_type: dev-flow-lite:standards-scanner` for each phase. Its prompt is these lines, each filled in, and no part of the brief itself — never pasted, reworded or summed up:
 - `brief:` the phase brief's absolute path
 - `project_root:` the project root's absolute path
 - `output_file:` the phase's file in `{tmpdir}`
@@ -101,7 +101,7 @@ Each phase's brief is a template under this skill's base directory: which source
 - `checker:` the absolute path of `scripts/check-findings.mjs` under this skill's base directory, which the scanner runs on its file
 - `pr_count:` the number of pull requests, and `github:` `available` when the external sources check found pull requests readable, otherwise its reason — for the external phase only
 
-The scanner carries the rest itself — read-only, absolute paths, one file written. Each call carries the model and effort `node ${CLAUDE_PLUGIN_ROOT}/skills/workflow-engine/scripts/workflow.mjs dispatch-model --agent=maister:standards-scanner --host=claude` prints once just before the launch, run as a command of its own (`../workflow-engine/references/verbs.md` § *Model and effort on every agent call*; likewise for the `docs-operator` call below).
+The scanner carries the rest itself — read-only, absolute paths, one file written. Each call carries the model and effort `node ${CLAUDE_PLUGIN_ROOT}/skills/workflow-engine/scripts/workflow.mjs dispatch-model --agent=dev-flow-lite:standards-scanner --host=claude` prints once just before the launch, run as a command of its own (`../workflow-engine/references/verbs.md` § *Model and effort on every agent call*; likewise for the `docs-operator` call below).
 
 Every applicable phase is a subagent of its own, whatever the size of the repository: a small repository, one commit or no linter config is no reason to run a phase's discovery in this session or to write its file yourself. The phases read different sources than this session has in view, which is what makes their findings worth scoring.
 
@@ -156,7 +156,7 @@ If `--auto-apply` is set, automatically approve findings with confidence >= 90% 
 Write standard files through the docs-operator subagent rather than Write/Edit, so INDEX.md and CLAUDE.md stay consistent with the files.
 
 1. **Prepare content** for every approved standard, and for every conflict with a written rule settled for the discovered side, the replacement: the written rule's section rewritten as the discovered rule, never a second section beside it — standard name, description, examples (preferred/avoid), rationale from evidence, source citations. Format each as a `###` heading with a 1-10 line description (excluding code snippets); group related standards into one topic file; add brief code examples only where they clarify. A rule cites at most one example path — never an inventory of call sites, a date or a ticket reference. Note create vs update for each target file; a finding's target folder is the group it landed in, and the docs operator creates the folder when it is absent, and prefer a new topic file (or a sub-folder for a topic with several) over appending to a file already past about 12 KB or 15 rules. A rule already written — a starter rule or the project's own — is replaced or removed only through a conflict the user settled for the discovered side. A finding that overlaps one without contradicting it is written beside it, or added to it with its heading and its text kept; it is never folded into a new section that takes the written one's place.
-2. **Invoke the `docs-operator` subagent once** via Task tool (subagent_type: `maister:docs-operator`, model and effort from `node ${CLAUDE_PLUGIN_ROOT}/skills/workflow-engine/scripts/workflow.mjs dispatch-model --agent=maister:docs-operator --host=claude`, run just before) with all prepared standards, instructing it to apply each create/update — adding to existing content, every section the call does not name for replacement kept as it is, and naming each written rule a settled conflict replaces — then refresh INDEX.md with every written path as changed — `check` is `<plugin root>/skills/docs-manager/scripts/docs-check.mjs`, the plugin root two levels above this skill's base directory, as an absolute path — and confirm CLAUDE.md references the standards directory.
+2. **Invoke the `docs-operator` subagent once** via Task tool (subagent_type: `dev-flow-lite:docs-operator`, model and effort from `node ${CLAUDE_PLUGIN_ROOT}/skills/workflow-engine/scripts/workflow.mjs dispatch-model --agent=dev-flow-lite:docs-operator --host=claude`, run just before) with all prepared standards, instructing it to apply each create/update — adding to existing content, every section the call does not name for replacement kept as it is, and naming each written rule a settled conflict replaces — then refresh INDEX.md with every written path as changed — `check` is `<plugin root>/skills/docs-manager/scripts/docs-check.mjs`, the plugin root two levels above this skill's base directory, as an absolute path — and confirm CLAUDE.md references the standards directory.
 
 Display the application summary in findings, read from the list: "N findings applied, in F files (c created, u updated)". A finding added to a rule already written is still one applied finding. An approved finding that was not written is named here, once, with the reason, and counted as not applied.
 
@@ -177,7 +177,7 @@ Display final results. Every count is read from the list, and the counts add up 
 
 | Situation | Strategy |
 |-----------|----------|
-| `.maister/docs/` missing | Ask "Set up Maister first?" (Phase 1); stop if declined |
+| `.maister/docs/` missing | Ask "Set up dev-flow-lite first?" (Phase 1); stop if declined |
 | gh CLI missing or signed out | Not an error: the external sources check reports it, the external scan skips pull requests (or the whole phase, with nothing else to read), and the summary names the skipped source |
 | GitHub API rate limit | Skip PR analysis, note in report |
 | Config file parse error | Skip that file, log warning, continue |
@@ -202,17 +202,17 @@ Display final results. Every count is read from the list, and the counts add up 
 
 ```bash
 # Full discovery (default)
-/maister:standards-discover
+/dev-flow-lite:standards-discover
 
 # Quick scan (config files only)
-/maister:standards-discover --scope=quick
+/dev-flow-lite:standards-discover --scope=quick
 
 # Frontend standards only
-/maister:standards-discover --scope=frontend
+/dev-flow-lite:standards-discover --scope=frontend
 
 # High confidence, auto-apply
-/maister:standards-discover --confidence=80 --auto-apply
+/dev-flow-lite:standards-discover --confidence=80 --auto-apply
 
 # Skip external analysis (offline/no GitHub)
-/maister:standards-discover --skip-external
+/dev-flow-lite:standards-discover --skip-external
 ```

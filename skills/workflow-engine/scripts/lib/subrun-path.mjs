@@ -27,7 +27,7 @@
  * Refusals, as `{ok: false, code, message}`: `subrun-path-state-unreadable`,
  * `subrun-path-not-a-run`, `subrun-path-unknown-node`,
  * `subrun-path-definition-unread`, `subrun-path-not-a-subrun`, and the
- * sub-run codes `subrun-on-dir-node`, `subrun-recursion`,
+ * sub-run codes `subrun-recursion`,
  * `subrun-target-unresolved` and `subrun-child-foreign`. A definition that has
  * drifted since the freeze is a warning, `subrun-path-graph-drift`.
  *
@@ -112,9 +112,9 @@ export function subrunPath({ state, node }) {
   return { ok: true, node, workflow: name, task_path: taskPath, run_id: basename(taskPath), parent, recorded: false, existing: existing.state, warnings };
 }
 
-/** A workflow's task type folder: its name, but for migration's `migrations`. */
+/** A workflow's task type folder: its name as it is. */
 export function taskTypeOf(name) {
-  return name === 'migration' ? 'migrations' : name;
+  return name;
 }
 
 /**

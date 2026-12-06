@@ -16,15 +16,12 @@ the same procedure here.
 
 From the node that invoked this skill, or the defaults:
 
-- **`node`** — the node running the loop: the invoking node, `verification` by default; migration's
-  `issue-resolution` names itself.
-- **`fixes`** — `on` by default; migration's `verification` passes `off`: one verification cycle,
-  no fixes, its fix loop belonging to `issue-resolution`.
+- **`node`** — the node running the loop: the invoking node, `verification` by default.
+- **`fixes`** — `on` by default; `off` runs one verification cycle with no fixes.
 - **`findings_file`** — `verification/<node>-findings.json` by default; the list a decision's
   findings are written to, which the node's `finding-brief` call reads.
-- **`work_log`** — `true` when the node logs each fix in the work log as well (development and
-  migration).
-- **`hold`** — finding categories the loop never fixes (migration: `data-integrity`).
+- **`work_log`** — `true` when the node logs each fix in the work log as well (development).
+- **`hold`** — finding categories the loop never fixes.
 - **`note`** — the person's note, when the gate after the node sent the run back to fix
   something first (development's `verification`); absent otherwise.
 
@@ -46,11 +43,11 @@ It prints one JSON object. Act on its `next`, then run `runner-step` again, unti
 or `inline`:
 
 - **`dispatch`** — dispatch the runner. First run `node <plugin root>/skills/workflow-engine/scripts/workflow.mjs
-  dispatch-model --agent=maister:verification-runner --host=claude --state=<task path>/orchestrator-state.yml
+  dispatch-model --agent=dev-flow-lite:verification-runner --host=claude --state=<task path>/orchestrator-state.yml
   --node=<node>` and copy its `model` and `effort` into the call
   (`../workflow-engine/references/verbs.md` § *Model and effort on every agent call*). One agent call, the only
   one in its message:
-  - `subagent_type: maister:verification-runner`, `description: Run the verification loop`;
+  - `subagent_type: dev-flow-lite:verification-runner`, `description: Run the verification loop`;
   - **`run_in_background: false`, set explicitly on every host.** Where the agent tool takes a
     `mode` instead, the foreground one, never `background`. Left unset, the host may start the
     runner in the background: the call returns at once, and the turn ends before the loop
@@ -65,7 +62,7 @@ or `inline`:
   and only its `next` says what comes next. A runner can hand back `waiting` and still be woken
   afterwards; a reply in prose is no result at all.
 - **`ask`** — the runner returned a decision a person makes (`kind`: `findings`, `budget` or
-  `no_progress`). Ask it as the node's prose says, under the run's driver (`asking`):
+  `no_progress`). Ask it as the node's prose says, in session (`asking` is `session`):
   - the findings, when `findings_file` is set: `finding-brief --state=<state> --node=<node>
     --findings-file=<findings_file>` builds the set, one question per finding;
   - the stopping question, when `stop_question` is true: "One more
@@ -80,15 +77,9 @@ or `inline`:
     `triage: {version: 1, class: approve}` in the set, and so does the stopping question under
     either id when `runner-step` prints `stop_triage`: the run has granted itself all the rounds
     it may, so a person answers. The stopping question names no `default` of its own: its
-    recommended option is its default;
-  - `session` — ask in session (paged as the engine's in-node questions say), record the answers
-    on the node summary as the node records any answer, then `runner-step --answered`;
-  - `suspend` — a request of the node's attempt, its first or a follow-up round (`runner-step`
-    asks only while a round is left; `gate-request --node --patch-file`), which suspends. On the answer the run comes back here, and `runner-step` finds the answers itself;
-  - `none` — nobody can be asked and the run's policy classes questions: send the set in the
-    classing write as the node's prose says, then `runner-step --answered`. (When nobody can be
-    asked and nothing classes, `runner-step` takes the defaults itself — the stop `undecided`
-    with a warning or critical open, `continue` otherwise — and never prints `ask`.)
+    recommended option is its default.
+  Ask in session (paged as the engine's in-node questions say), record the answers on the node
+  summary as the node records any answer, then `runner-step --answered`.
 - **`wait`** — agents the runner sent (the suite runner, reviewers, fix batches) are still out:
   the runner ended `waiting`, or ended without a result, on a host that runs a subagent's own
   agent calls in the background. `pending` lists each one's `id`, the host's `agent` id when

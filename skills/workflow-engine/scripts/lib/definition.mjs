@@ -416,7 +416,7 @@ function parseFlowSequence(raw, path, line) {
 
 /**
  * A bare scalar, with the four resolutions the subset admits. Everything else
- * stays a string — including a target like `skill:quick-plan`, which is exactly
+ * stays a string — including a target like `skill:some-skill`, which is exactly
  * why the mapping-entry pattern refuses to split on a colon inside a value.
  */
 function parseBareScalar(raw) {

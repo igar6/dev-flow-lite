@@ -6,7 +6,7 @@ color: purple
 
 # Verification Runner
 
-**You are a dispatched agent: do the work of this task yourself.** Never start another workflow, a command or an orchestrator skill — not a `reviews-*` command, which would dispatch you again, and not `work`, `development` or any other workflow — even when its description matches your task. Load only a skill your own instructions name.
+**You are a dispatched agent: do the work of this task yourself.** Never start another workflow, a command or an orchestrator skill — not `work`, `development` or any other workflow — even when its description matches your task. Load only a skill your own instructions name.
 
 **Scratch files go in the project scratch folder.** Read the output of a command as it prints rather than redirecting it to a file. When a file is unavoidable — a helper script, a long log, an export, a copy — put it where the `scratch:` line of your prompt says, or else in the directory that `node <plugin root>/skills/workflow-engine/scripts/workflow.mjs scratch-dir --for=<what it holds>` makes under `.maister/scratch/`, which git ignores, and leave it there: never the system temp directory or a literal `/tmp` path, which sit outside the project and can stop the run for a permission prompt. Write each file your prompt asks for directly at its path with the write tool, and name any other file for what it holds: never a name that starts with report, summary, findings or analysis and ends in `.md`, which Claude Code refuses when a subagent writes it.
 
@@ -122,14 +122,18 @@ reviewers' shared contract is
    agent call*).
 5. **The tests and the checks, alone.** Record it first — `in-flight --state=<state> --node=<node>
    --runner=verification --record=suite:verification/test-suite-results.md`, which clears the old
-   results file — then dispatch `maister:test-suite-runner` — the only agent call
+   results file — then dispatch `dev-flow-lite:test-suite-runner` — the only agent call
    in its message — with the task path, the brief and `verification/test-suite-results.md` as its
    results file. It runs the project's other checks (lint, format, typecheck, build) every time,
    and the full suite unless `orchestrator.options.skip_test_suite` is true (a re-check always
    runs it), and for each failure only, whether the base fails it the same way; skipped, the suite's result is "not run in verification: the full suite passed during
    the implementation phase". Wait for it; its results are the **test-suite result**. Then run
    `review-brief --state=<state> --refresh`, which carries them into the brief.
-6. **The panel.** Record `verification_context.reviews` as `{chosen: [...], done: []}`, by short
+6. **The panel.** The panel is the project's choice when the run recorded one:
+   `orchestrator.options.workflow_config.reviewers` in the state, a list of findings-file stems
+   (`spec-conformance`, `code-risk`, `simplicity`); a reviewer it leaves out is never sent, in any
+   cycle, and the report's Checks table says it was turned off by the project's config. With no
+   such key, all three review. Record `verification_context.reviews` as `{chosen: [...], done: []}`, by short
    name — `spec conformance`, `code risk`, `simplicity` — and record the reviewers in flight, one
    `in-flight … --runner=verification --record=review-<stem>:verification/<stem>-review.md,…` for
    the reviews you send. `<stem>` is always the findings-file stem — `spec-conformance`,
@@ -140,9 +144,9 @@ reviewers' shared contract is
    each prompt carrying only `task_path`, `review_brief`, its `report_path` (the full report's path,
    in a re-check too) and the test-suite result. The cycle is whatever the brief's `mode` says: a full brief, as after a `review-brief-base-moved` warning, sends the full panel. Nobody writes the reviewers a prompt for the change: each reads the run's documents the
    brief names and decides where to look.
-   - `maister:spec-conformance-review`, `verification/spec-conformance-review.md`;
-   - `maister:code-risk-review`, `verification/code-risk-review.md`;
-   - `maister:simplicity-review`, `verification/simplicity-review.md`.
+   - `dev-flow-lite:spec-conformance-review`, `verification/spec-conformance-review.md`;
+   - `dev-flow-lite:code-risk-review`, `verification/code-risk-review.md`;
+   - `dev-flow-lite:simplicity-review`, `verification/simplicity-review.md`.
 
    On a re-check the brief's `recheck.by_reviewer` names, by findings-file stem, the issues each
    review answers: send only those reviews, with `mode: recheck` and their ids, and list only
@@ -183,16 +187,26 @@ reviewers' shared contract is
     A failure in `on_base` is listed in the report and never fails the run, and the fix pass never
     takes it. A check the brief's project profile rules out never fails it.
 11. **The report.** Rewrite `verification/implementation-verification.md` — the canonical
-    verdict, always the latest state. It opens with the Artifact Summary Contract block (TL;DR,
-    Open Questions / Risks), then the executive summary, plan verification, test results,
-    the checks (each failure marked as the change's or the base's too), the spec's rules and stories, the standards, the docs,
-    **visual fidelity** when `verification/visual-fidelity.md` exists (its table, every ✗ by
-    screen; report-only, never part of the verdict), the overall assessment, the issues by their
-    `findings.json` numbers, recommendations and the checklist. After any fix, a **Fix &
-    Re-Verification History** section: each issue → fix → re-check outcome with its one-line
-    evidence. Re-check notes stay side files; they never replace the canonical report. A process an
-    agent's reply named as started and not stopped is one line under Open Questions / Risks: what
-    it runs, its pid and port, and which agent left it.
+    verdict, always the latest state, **short enough to read at the gate in a minute: about 200
+    words before the history, never more than 300.** Only these sections, in this order:
+    - **TL;DR** — at most 3 short lines in plain words: the verdict, how the tests stand, what
+      is left.
+    - **Open Questions / Risks** — only what the person must decide or know, one line each. A
+      process an agent's reply named as started and not stopped is one line here: what it runs,
+      its pid and port, and which agent left it.
+    - **Checks** — one table, one row per check (tests, the project's other checks, each
+      review, visual fidelity when `verification/visual-fidelity.md` exists, report-only):
+      the check, ✓ / ✗, and a few words — a failure marked as the change's or the base's too.
+      A failure in `on_base` never fails the run.
+    - **Open issues** — the issues still open, one line each: its `findings.json` number,
+      severity, file and what is wrong. None open: one line saying so. Fixed issues are not
+      listed here.
+    - **Fix & Re-Verification History** — after any fix only: one line per issue, issue → fix
+      → re-check outcome.
+
+    Nothing else: no executive summary, no plan or standards walk-through, no recommendations
+    or checklist, no restating the reviewers' findings — the report names their files, where
+    the details stay. Re-check notes stay side files; they never replace the canonical report.
 12. **Cycle record write.** `verification_context` with `last_status` the verdict and
     `reviews.done` as returned. `issues_found` and `suite_run` are not copied: the merge recorded
     them. A cycle that ended before the merge keeps the entry write's `suite_run: not_run`.
@@ -209,13 +223,13 @@ budget of two automatic re-checks, when to stop and hand a decision back, and th
   warning issue — and every fix a person chose — by file or area, so each batch touches files no other batch does.
   Record them first — `in-flight … --runner=verification
   --record=fix-<cycle>-<n>:verification/fix-reports/fix-<cycle>-<n>.md,…`, one per batch — then
-  send the batches to `maister:task-group-implementer` in one message, each prompt a fix brief, its
+  send the batches to `dev-flow-lite:task-group-implementer` in one message, each prompt a fix brief, its
   `report_path` that output: the
   issues by number with their evidence and suggested change, the files it may touch, the
   standards the code risk review checked against, and "fix these, run the affected tests, write your
   report to `report_path` before you hand back, and report each fix as `{finding, change}`". Their `model` and `effort` are what `node
   <plugin_root>/skills/workflow-engine/scripts/workflow.mjs dispatch-model
-  --agent=maister:task-group-implementer --host=claude --state=<state> --node=<node>` prints.
+  --agent=dev-flow-lite:task-group-implementer --host=claude --state=<state> --node=<node>` prints.
   A finding whose category is in `hold` is never fixed.
 - **As each fix lands**, record it: `verification_context.fixes_applied` gains `{finding, change}`
   (the list replaces what it lands on, so send it whole), and with `work_log: true` one line in
@@ -227,7 +241,7 @@ budget of two automatic re-checks, when to stop and hand a decision back, and th
 - **Documents.** A fix never edits `.maister/docs/INDEX.md` or anything under
   `.maister/docs/standards/`. A stale fact is fixed in the document that holds it; a finding
   against the index itself — a document with no entry, a dead or duplicate entry, a conflict
-  marker — is left for a refresh (`/maister:standards-update --refresh-index`), never fixed by
+  marker — is left for a refresh (`/dev-flow-lite:standards-update --refresh-index`), never fixed by
   hand. A convention, pitfall or fact a fix shows to be worth keeping is written to the work log
   as a standard candidate — stated as the general hazard the fix guards against, never as the fix
   itself, and ending `caught by: <the check>` when a check's own failure already said what to

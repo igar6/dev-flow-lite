@@ -27,25 +27,12 @@ the closing node, call `run-complete` and relay its `missing-artifact:` and
 
 A terminal run ends on the skill's closing message, followed by the command
 that draws the next version:
-`/maister:mockup-studio --turn "<note>" --task=<folder>`, with `<folder>` the
+`/dev-flow-lite:mockup-studio --turn "<note>" --task=<folder>`, with `<folder>` the
 target root relative to the project root — `task_path`, or this run's record
 folder when `task_path` is absent — and `--subdir=<output_subdir>` added when
 `output_subdir` is not `analysis/mockups`. On a `mockup-studio` record folder
 that command starts a new run with this folder as its `task_path`, so the next
 turn is recorded in a record folder of its own.
-
-No close-out while a choice is held: when the freeze recorded
-`orchestrator.classes_questions`, this node runs `gate-brief --node=held-approval` before its
-closing patch and before any close-out, as the engine's `references/gates.md` § *Ending a dispatched run* says, and
-closes as that section's outcomes direct.
-
-**Under a dispatch driver, publish the close-out through the outbox close-out
-verb before this node ends** — the summary the seed's close-out contract asks
-for, carrying the version, the changed slugs and the gallery path, published
-before the node records its outcome. The engine refuses a dispatched run that
-reaches its end with no close-out in the outbox
-(`RUN-FAILED: closeout-unpublished`). Under a terminal driver there is no
-outbox, and the skill's closing message is what the user gets instead.
 
 **Writes.** The sanctioned writes outside the run folder: the target
 `<task_path>/<output_subdir>/`, and the grounding pack when the turn built it,
@@ -71,7 +58,7 @@ When the turn published an HTML version, the step closes only after the
 turn's `capture --check` has printed for that version: `summary` carries the
 check's `summary` line as printed, and when that line counts a screen as not
 pictured, one `followup` risk repeats it and names
-`/maister:mockup-studio --capture` as the way to take the pictures. No other
+`/dev-flow-lite:mockup-studio --capture` as the way to take the pictures. No other
 reason is given for a missing picture.
 The note to commit the grounding pack, and the note to run `--ground`, go in
 as `followup` — the commit note only when `git status --porcelain -- <grounding>`

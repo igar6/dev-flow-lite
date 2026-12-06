@@ -4,7 +4,7 @@
  *
  * Why this module exists. A convergence node used to compose each decision
  * area's question from the brainstorm's markdown, so what the terminal asked
- * and what a cockpit was sent were two model-written texts. The brainstorm now
+ * and what was written down were two model-written texts. The brainstorm now
  * writes its areas as data, and this verb finds that file for the asking node,
  * checks it, and prints what `decision-areas.mjs` renders from it. It is a
  * module of its own so that the gate brief, whose output is pinned, gains no
@@ -19,7 +19,7 @@
  *     write-up   --area=<id>        the area's full write-up as markdown, the
  *                text the picker's More details shows
  *     set        --patch-file=<run>/.state-patch.json, --area repeated or not:
- *                every area as a driven question set, written to the patch file
+ *                every area as a question set, written to the patch file
  *     check      --check alone: whether the file is usable — valid and stamped
  *                from the markdown as it stands — reported as
  *                `{ok, file, source, areas}` with the area ids in order, or
@@ -184,7 +184,7 @@ export function areaBrief({ state, node, areas: ids = [], form, picker = 'rich',
     ? (ids.length ? all.filter(area => ids.includes(area.id)) : all)
     : all.filter(area => area.id === ids[0]);
   const { found, warnings } = sketched(located.sketches, asked, runDir);
-  if (form === 'set') return driven({ doc, workflow, node, all, asked, found, sketchWarnings: warnings, runDir, patchFile, sources: located.sources });
+  if (form === 'set') return setForm({ doc, workflow, node, all, asked, found, sketchWarnings: warnings, runDir, patchFile, sources: located.sources });
   const [area] = asked;
   const added = found.get(area.id) ?? null;
   if (form === 'picker') return { ...areaPicker(area, all, picker, added), warnings };
@@ -243,7 +243,7 @@ function sketched(sketches, asked, runDir) {
 }
 
 /**
- * The driven set: every area — or only the `--area` ones, in file order — as
+ * The question set: every area — or only the `--area` ones, in file order — as
  * the asking node's question set, `{questions: [...]}`, written whole to the
  * patch file so `gate-brief --request --patch-file` builds the one request.
  * No `ask`, `headline` or `default`: the request generates them, the
@@ -258,7 +258,7 @@ function sketched(sketches, asked, runDir) {
  * it created and is a fallback, `decision-areas-unwritable`, never a throw:
  * the node composes the areas as it does when the file cannot be used.
  */
-function driven({ doc, workflow, node, all, asked, found, sketchWarnings, runDir, patchFile, sources = [] }) {
+function setForm({ doc, workflow, node, all, asked, found, sketchWarnings, runDir, patchFile, sources = [] }) {
   // An area with a recommendation names the brainstorm it was argued in as its
   // evidence; the request checks each path against the disk.
   const questions = asked.map(area => {

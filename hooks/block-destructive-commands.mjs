@@ -22,7 +22,7 @@
  * The Copilot build sets HOOK_SHAPE to copilot in its own copy. A host
  * names a plugin's agent with its plugin and a colon as a prefix, so the
  * whitelist is matched on the bare name or on this plugin's own spelling of it,
- * `maister:<name>`. An agent under any other prefix, another plugin's or a
+ * `dev-flow-lite:<name>`. An agent under any other prefix, another plugin's or a
  * project's of the same name, is judged like any other agent.
  */
 
@@ -38,7 +38,7 @@ const HOOK_SHAPE = 'claude';
 // blocked to prevent a rogue git stash/reset --hard from clobbering sibling
 // implementers running in parallel waves.
 const WHITELIST = ['test-suite-runner'];
-const OWN_PREFIX = 'maister:';
+const OWN_PREFIX = 'dev-flow-lite:';
 
 // `git stash list` and `git stash show` only read the stash, so they pass;
 // any other stash subcommand, a bare `git stash` included, is blocked.
@@ -56,8 +56,8 @@ try {
 } catch {
   // The deny on stdout is what the model reads; the reason also goes to stderr,
   // which is the only channel the operator watching the terminal sees.
-  process.stdout.write(`${denyJson('maister guard: unreadable hook input')}\n`);
-  process.stderr.write('maister guard: the hook input is not JSON, so the call cannot be judged and is denied.\n');
+  process.stdout.write(`${denyJson('dev-flow-lite guard: unreadable hook input')}\n`);
+  process.stderr.write('dev-flow-lite guard: the hook input is not JSON, so the call cannot be judged and is denied.\n');
   process.exit(2);
 }
 

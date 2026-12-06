@@ -1,5 +1,5 @@
 /**
- * Claude Code hooks module (a mod): draws a Maister run where the session is —
+ * Claude Code hooks module (a mod): draws a dev-flow-lite run where the session is —
  * a card at the run's start, a band above the prompt with where the run is, a
  * gate's checkpoint in a two-line panel above its question, and the engine's
  * own bookkeeping calls, and the artifacts a run declares as they are written,
@@ -62,22 +62,22 @@
 import { atom, read, update } from 'claude-code';
 
 /** The gate brief's panel a question is drawn with, set while that question is open. */
-const panel = atom({ plugin: 'maister', key: 'panel' }, null);
+const panel = atom({ plugin: 'dev-flow-lite', key: 'panel' }, null);
 
 /** The run's status as the band draws it: the status file, as last read. */
-const run = atom({ plugin: 'maister', key: 'run' }, null);
+const run = atom({ plugin: 'dev-flow-lite', key: 'run' }, null);
 
 /** The time the band's elapsed figure is measured to, in milliseconds, moved on every minute. */
-const now = atom({ plugin: 'maister', key: 'now' }, null);
+const now = atom({ plugin: 'dev-flow-lite', key: 'now' }, null);
 
 /** How each tool row this module redraws is drawn, by the call's id, decided when the call returned. */
-const rows = atom({ plugin: 'maister', key: 'rows' }, {});
+const rows = atom({ plugin: 'dev-flow-lite', key: 'rows' }, {});
 
 /** The run and freeze whose banner this session has logged, where it logs one, so it is logged once. */
-const banner = atom({ plugin: 'maister', key: 'banner' }, null);
+const banner = atom({ plugin: 'dev-flow-lite', key: 'banner' }, null);
 
 /** The last quiet line this module drew, so the same line is not drawn twice in a row. */
-const last = atom({ plugin: 'maister', key: 'last' }, null);
+const last = atom({ plugin: 'dev-flow-lite', key: 'last' }, null);
 
 /** The format of the engine's display files this module reads. */
 const VERSION = 1;
@@ -142,7 +142,7 @@ const STATUS_WORDS = { completed: 'done' };
 /** The files of a run the engine writes or reads itself, never one of its artifacts. */
 const ENGINE_FILES = /^(orchestrator-state\.yml|\.state-patch\.json|dashboard[^/]*|display\/.*)$/;
 
-/** Colours: Maister's brand for what the module names, the states, links, and what recedes. */
+/** Colours: dev-flow-lite's brand for what the module names, the states, links, and what recedes. */
 const BRAND = '#907aca';
 const DONE = '#79c08b';
 const AMBER = '#e3bd59';
@@ -295,7 +295,7 @@ async function afterShell($, e, ran, before) {
   const quiet = verb !== null && clean(ran, true, verb);
   const id = e.tool_use_id;
   // A verb no display file shows has no file to prove it by, and may run before any run exists.
-  if (quiet && !e.agentId && typeof id === 'string' && Object.hasOwn(BY_NAME, verb)) await say($, id, { line: `· maister · ${BY_NAME[verb]}` });
+  if (quiet && !e.agentId && typeof id === 'string' && Object.hasOwn(BY_NAME, verb)) await say($, id, { line: `· dev-flow-lite · ${BY_NAME[verb]}` });
 
   const pointer = await pointerOf($);
   const dir = pointer?.run_dir;
@@ -337,7 +337,7 @@ async function afterShell($, e, ran, before) {
     // A brief that started nothing: its stamp, moved on by this call, is the proof it printed.
     const printed = await display($, dir, 'brief.json');
     if (printed && JSON.stringify(printed) !== before.printed && typeof printed.title === 'string') {
-      await say($, id, { line: `· maister · brief · ${lowered(printed.title)}` });
+      await say($, id, { line: `· dev-flow-lite · brief · ${lowered(printed.title)}` });
     }
   }
 }
@@ -367,7 +367,7 @@ async function afterWrite($, e, ran) {
   const path = status ? artifactOf(dir, status, e.file_path) : null;
   if (path === null) return;
   const href = typeof status.run_url === 'string' ? `${status.run_url}/${path.split('/').map(encodeURIComponent).join('/')}` : null;
-  await say($, e.tool_use_id, { line: `· maister · wrote ${path}`, lead: '· maister · wrote ', path, href });
+  await say($, e.tool_use_id, { line: `· dev-flow-lite · wrote ${path}`, lead: '· dev-flow-lite · wrote ', path, href });
 }
 
 /**
@@ -494,40 +494,40 @@ async function tick($) {
 // the quiet lines
 // ---------------------------------------------------------------------------
 
-/** `· maister · saved · intake → done, …`, `· maister · started · intake` for one step's start alone, or the checkpoint the write opened; null when it changed no step. */
+/** `· dev-flow-lite · saved · intake → done, …`, `· dev-flow-lite · started · intake` for one step's start alone, or the checkpoint the write opened; null when it changed no step. */
 function savedLine(status) {
   const checkpoint = status.checkpoint;
-  if (status.gate_open && checkpoint) return `· maister · checkpoint ${checkpoint.index} of ${checkpoint.total} · ${checkpoint.title}`;
+  if (status.gate_open && checkpoint) return `· dev-flow-lite · checkpoint ${checkpoint.index} of ${checkpoint.total} · ${checkpoint.title}`;
   const saved = Array.isArray(status.saved) ? status.saved : [];
   if (!saved.length) return null;
-  if (saved.length === 1 && saved[0].status === 'running') return `· maister · started · ${lowered(saved[0].title)}`;
-  return `· maister · saved · ${saved.map(each => `${lowered(each.title)} → ${STATUS_WORDS[each.status] ?? each.status}`).join(', ')}`;
+  if (saved.length === 1 && saved[0].status === 'running') return `· dev-flow-lite · started · ${lowered(saved[0].title)}`;
+  return `· dev-flow-lite · saved · ${saved.map(each => `${lowered(each.title)} → ${STATUS_WORDS[each.status] ?? each.status}`).join(', ')}`;
 }
 
-/** `· maister · checkpoint 2 of 10 · Specification`, or `· maister · 3 questions · Scope analysis` for a question set, from the brief's panel. */
+/** `· dev-flow-lite · checkpoint 2 of 10 · Specification`, or `· dev-flow-lite · 3 questions · Scope analysis` for a question set, from the brief's panel. */
 function checkpointLine(brief) {
   const title = Array.isArray(brief.parts) ? brief.parts.find(part => part.key === 'title') : null;
   const questions = Array.isArray(brief.parts) ? brief.parts.find(part => part.key === 'questions') : null;
-  if (brief.kind === 'question' && title && questions) return `· maister · ${questions.text} · ${title.text}`;
-  if (title) return `· maister · ${lowered(title.label)} · ${title.text}`;
+  if (brief.kind === 'question' && title && questions) return `· dev-flow-lite · ${questions.text} · ${title.text}`;
+  if (title) return `· dev-flow-lite · ${lowered(title.label)} · ${title.text}`;
   const first = Array.isArray(brief.glance) ? brief.glance[0] : null;
-  return typeof first === 'string' ? `· maister · ${lowered(first)}` : '· maister · checkpoint';
+  return typeof first === 'string' ? `· dev-flow-lite · ${lowered(first)}` : '· dev-flow-lite · checkpoint';
 }
 
-/** `· maister · patch · intake → done, …`: the node statuses the patch carries, by the titles the status file holds. */
+/** `· dev-flow-lite · patch · intake → done, …`: the node statuses the patch carries, by the titles the status file holds. */
 function patchLine(content, status) {
   let patch = null;
   try {
     patch = JSON.parse(content);
   } catch {
-    return '· maister · patch';
+    return '· dev-flow-lite · patch';
   }
   const nodes = patch && typeof patch.nodes === 'object' && patch.nodes !== null ? patch.nodes : {};
   const titles = status && typeof status.nodes === 'object' && status.nodes !== null ? status.nodes : {};
   const moves = Object.entries(nodes)
     .filter(([, node]) => node && typeof node.status === 'string')
     .map(([id, node]) => `${lowered(titles[id]?.title ?? id)} → ${STATUS_WORDS[node.status] ?? node.status}`);
-  return moves.length ? `· maister · patch · ${moves.join(', ')}` : '· maister · patch';
+  return moves.length ? `· dev-flow-lite · patch · ${moves.join(', ')}` : '· dev-flow-lite · patch';
 }
 
 /** A title as it reads mid-sentence: its first letter lower-cased unless it opens an acronym. */
@@ -653,11 +653,11 @@ function quietLine(elements, row, links) {
   return h(Box, { marginLeft: INSET }, text);
 }
 
-/** A quiet line's text with its `maister` in the brand colour. */
+/** A quiet line's text with its `dev-flow-lite` in the brand colour. */
 function branded(Text, line) {
-  const name = '· maister';
+  const name = '· dev-flow-lite';
   if (!line.startsWith(name)) return [line];
-  return ['· ', h(Text, { key: 'brand', color: BRAND }, 'maister'), line.slice(name.length)];
+  return ['· ', h(Text, { key: 'brand', color: BRAND }, 'dev-flow-lite'), line.slice(name.length)];
 }
 
 /** A link drawn as one: underlined, in the link colour. */

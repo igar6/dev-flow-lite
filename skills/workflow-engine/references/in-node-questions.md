@@ -6,18 +6,7 @@ The workflow engine's rules for a question a node asks inside itself. `area-brie
 A gate is not the only question a run asks. A node's prose may ask its own — a clarification,
 an opt-in that decides whether a later stretch runs, a decision between approaches, or a loop
 that offers a second pass — and those questions are in the node because the graph cannot say
-them. They follow the same driver, and only the driver:
-
-| The run's driver | An in-node question is |
-|---|---|
-| absent, or `kind: terminal` | asked in session, exactly as the node's *Asks* part describes it |
-| `kind: cockpit` whose `features` list `question-sets` — driving the run directly, or a dispatched run (engine skill, *A dispatched run is told by its `dispatch_id`*) | **suspended to the operator** as a question set (*When a question suspends*) |
-| any other — a cockpit without that feature, dispatched or not, or the legacy `kind: dispatch` | **never asked**; the node takes the default its *Without question sets* line names, and records that it did |
-
-`orchestrator.driver.features` is the driver's own list of what it carries, seeded by whatever
-started the run (a sub-run's freeze copies its parent's); the engine only reads it. Without
-`question-sets` in it the driver cannot carry a question set. Decide this once, when the run
-starts, like the gate mode.
+them. An in-node question is asked in session, exactly as the node's *Asks* part describes it.
 
 **A decision a delegate returns is asked.** It is never skipped, never accepted on your behalf
 because the recommendation looks clear or the task simple, and never logged without asking:
@@ -62,7 +51,7 @@ header, its `why`, and every option's label and description leave three things o
 
 Two lines are the exception, and only in a terminal picker whose slots are full or kept for
 choices: the typed "details" (*More details*, below) and the line that names the options left
-out. Neither is ever part of a set that suspends.
+out. 
 
 **Each option opens with what sets it apart.** An option's label, and its description when it
 has one, starts with the words that tell it from the question's other options, before any
@@ -72,7 +61,7 @@ their ends, which a reader scanning the list takes for the same option. A short 
 next word already differs ("Continue to the browser checks" / "Continue without browser checks") is
 fine; a shared clause is not. Only the opening is governed: an option may still bundle several
 decisions. This holds for every option a person reads — a gate label in a definition, a question
-asked in session, a set that suspends. A set whose two options of one question share their first
+asked in session. A set whose two options of one question share their first
 three words is still asked as written; `gate-brief` adds an `option-openings-shared` warning
 naming them, for the next set to be worded better.
 <!-- rich-picker -->
@@ -120,9 +109,6 @@ question, with the same options, in the same turn:
 > question rests on, whole? Is your next call the same question with the same options? If not,
 > STOP and write it first.
 
-Under a driver More details is never taken: a question set carries each question's full
-context in its own fields, `why` and the options' descriptions, and the cockpit shows it.
-
 **Ask only what the run does not know.** A question whose answer earlier phases already
 recorded — visual assets or browser checks for a change the analysis found has no user
 interface — is not asked: say the answer in one line where the question would have been
@@ -169,8 +155,8 @@ states, or the answer that looks obvious. A recommendation is the recommended op
 question it belongs to, or a line of the step's `summary`. It is never a `decisions` item: the
 next checkpoint would list it as decided before anybody chose.
 
-**The sort is the same at every ask level.** The run's autonomy ceiling, its policy and its
-driver say who answers a choice and who approves a checkpoint; none of them makes a choice a
+**The sort is the same at every ask level.** The run's autonomy ceiling and its policy
+say who answers a choice and who approves a checkpoint; none of them makes a choice a
 fact. A step settles no more under one ceiling than under another, and reads no ceiling as
 approval already given. What a ceiling lets the run settle, the classing writer settles from
 the set the step sends it (*When the policy classes a question*), never the step with a
@@ -179,11 +165,11 @@ builds the set, in every run, and what the sort settles is recorded with what se
 never sent for classing. Only a choice is sent, and the policy classes that.
 
 **A recommendation never drops or narrows what was asked for.** The task states what done means
-— its description, its acceptance criteria or "done when" lines, the research question — and the
+— its description, its acceptance criteria or "done when" lines — and the
 recommended option keeps every one of them. An option that narrows one may still be offered, its
 description naming the criterion it gives up, but it is never the recommendation. Before
 recommending, read what earlier steps left uncertain: the `open` risks in `prior-context` and
-the open questions of any research the run imported. Where one of them says a criterion may be
+the open questions of any architecture the run imported. Where one of them says a criterion may be
 read two ways, recommend the reading that keeps every criterion whole, and say so in the
 question. The person may still choose the narrower reading; the run never makes it the default.
 
@@ -220,7 +206,7 @@ questions"), so the user knows the end is near.
 <!-- plain-picker
 The question tool takes a message and a form, and the engine builds the call: never compose a
 form by hand, except a free-text property a node's own section names beside a set. Write the questions as a question set — `{ask?, headline?, questions: [...]}`,
-each question with the fields *When a question suspends* lists, every option with its `id`,
+each question with the fields *A question set's fields* lists, every option with its `id`,
 its `label` and its `description` — to `<run>/.state-patch.json`, then run `gate-brief
 --state=<state> --node=<the asking node> --ask --patch-file=<run>/.state-patch.json`. It prints
 the call's arguments as JSON, below a `question:` line: pass the JSON whole and unchanged, its
@@ -238,7 +224,7 @@ backticks. A header is a short noun phrase in sentence case, with nothing after 
 For assumption confirmations alone, "Accept all N as stated (Recommended)" may come
 first — its question listing the N assumptions, one line each — going through the items only
 when the user asks to. **Decision areas are never paged and never offered as accept-all**:
-research's solution convergence, product design's convergence and direction areas, and any step
+a solution convergence, and any step
 whose choices shape what comes next are asked one area per call, each with its full context,
 because a later area can depend on an earlier answer. `area-brief` renders each area from the
 brainstorm's file (*Decision areas from the brainstorm*); an area composed by hand names the
@@ -285,23 +271,10 @@ are; this section says what the mark does.
   area carries the same key in the areas file (`references/decision-areas.md`). A question for
   the step's own person carries no `addressee`. The mark changes who is asked and nothing else:
   the question, its options, its recommendation and its default are written as for any other.
-- **Where it routes, it needs the reader's agreement.** Under a driver that carries question
-  sets the request names the addressee on the question, for the driver to send it there. A step's
-  own word would move a question away from its person, so the mark is kept only with the verdict
-  of the agent `maister:question-reader`: dispatch it for each marked question, as the brief's
-  `technical:` line says, its prompt the question text and each option's label and description
-  and nothing else, and copy its verdict onto the question as `reader: {verdict, reason}`. On
-  `agree` the mark stays. On a `raise`, or with no verdict, the request drops it with a
-  `question-addressee-dropped` warning and the question is asked of the step's person. When the
-  session cannot dispatch the reader, or it returns no well-formed verdict, send no `reader`: the
-  step never writes or edits a verdict itself. For a decision area, add the verdict to that
-  area's entry in the set `area-brief --patch-file` wrote, and change nothing else in it.
 - **In session, it says what it is.** One person answers every question there, so no reader is
   dispatched and nothing is routed. The question carries one sentence on a line of its own,
   after why it matters: "A technical choice: it shapes how this is built, not what the product
   does or who may do it." `gate-brief --ask` and `area-brief` add it themselves.
-- **The answer is recorded like any other.** One a driver relays keeps `addressee: technical` on
-  its decision.
 - **The mark is no class.** It settles nothing and lowers nothing, and a policy that classes the
   question reads it as it would unmarked. A reader's `raise` still lifts the class (*When the
   policy classes a question*).
@@ -348,14 +321,6 @@ The plain profile offers every alternative as a label; the question carries each
 line and ends with the recommendation and its reason.
 -->
 
-**Under a driver with question sets**, every area goes in the node's first request. Run the verb
-with `--patch-file=<run>/.state-patch.json` in place of `--area` and `--json` — after a revise,
-`--area` repeated names the areas the note reopens — and it writes the question set to the patch
-file and prints its path. Then suspend with `gate-request --node=<node>
---patch-file=<run>/.state-patch.json`, which builds the request from it, every question's
-`details` included (*When a question suspends*). A `policy-hash-mismatch` warning
-means no area carries `triage`; the request still goes.
-
 **When the node's `with:` names `sketches`**, a mockup folder relative to the task directory, every
 area offers one more choice, "Investigate first", and a `visual` area carries its sketches, the
 page of each alternative found in the folder and the gallery, as `references/decision-areas.md`
@@ -380,15 +345,13 @@ Read each answer this way:
 
 - **An alternative's id or title** is the choice.
 - **"Investigate first", or own words asking for something to be looked at,** is an investigation:
-  the option's id, its name given as the answer, or the person's own words (`{other: …}` under a
-  driver). It is told by what it asks, never by its first word. Check what the words name; when
+  the option's id, its name given as the answer, or the person's own words (`{other: …}`). It is told by what it asks, never by its first word. Check what the words name; when
   none are given, check what the area leaves least certain (the recommended alternative's main
   drawback, then any pro or con no file backs) and say what you checked. Record the answer under
   the area's question id as given, check it from the code or the docs, add one line to the area's
-  record, then ask the same area again under the same question id, in a follow-up round. In
-  session the write sends both answers, the re-asked one with the next `round` (2, then 3). Under
-  a driver the areas a check was asked for go in one follow-up request, `--area` repeated. The
-  later round's answer is the one in effect (*When a question suspends*). Once the rounds are
+  record, then ask the same area again under the same question id, in a follow-up round. The
+  write sends both answers, the re-asked one with the next `round` (2, then 3). The
+  later round's answer is the one in effect (*A question set's fields*). Once the rounds are
   spent the area stays open for the next gate, with the finding in its risk.
 - **Own words naming an approach not in the list** are an option asked for midway: confirm it in
   one line, and the node's prose says what follows.
@@ -453,7 +416,7 @@ with `finding-brief`:
 ```
 
 `id` is kebab-case, unique, and short enough that `<node>-findings-<id>` keeps the question id rule
-(*When a question suspends*); `severity` one of critical, high, medium, low, warning, info;
+(*A question set's fields*); `severity` one of critical, high, medium, low, warning, info;
 `options` one to three, the reviewer's proposed change first, then the alternatives it names;
 `recommended` an option's index, `"accept"`, or null; `reason` required with a recommendation;
 `cites`, optional, the places the finding rests on — each file with the line range it names,
@@ -467,7 +430,7 @@ it"**. The node's prose declares `<node>-findings`, so a policy classes every fi
 that one id.
 
 From there the set is any other in-node set: the classing write when the run classes questions,
-then the asking — paged in session, one request under a cockpit with question sets — and the fold,
+then the asking, paged in session, and the fold,
 one decision per finding. What each answer does is the node's: a chosen change is applied, an
 accepted risk is a `tradeoff` risk, a finding nobody could be asked about stays an `open` risk
 unless the policy settled, defaulted or held it, and a held choice goes on provisionally until a
@@ -494,9 +457,7 @@ When the classing writer already recorded an item for the stopping question in t
 under either id (`verification-go-on` or `verification-fix-loop`), that item is the record and
 the node sends none, and the summary's `recommends` reason says the loop ended undecided and
 that the default or held choice listed under that id was not taken — a held or default "One
-more round" included, so the checkpoint never reads it as a round approved. Under a driver
-without question sets nothing is asked: the findings stay `open` risks, or take what the policy's
-class gives them.
+more round" included, so the checkpoint never reads it as a round approved.
 
 A file the verb cannot reach is a fallback — compose the same questions from the reviewer's
 findings and say which warning made you: `finding-list-missing:<path>` (no file, or
@@ -542,84 +503,11 @@ requirements or an earlier answer already implies — or *needs decision*, and n
    about something outside the change as a `followup`. The gate's revise suggestions come from
    those alone, never from a fix already made.
 
-## A dispatch closed out partial
+## A question set's fields
 
-**A dispatched node's outcome is its close-out grade, mapped rather than judged.** A node carrying
-`dir:` is recorded `waiting` while its dispatch runs, and its outcome is the grade the dispatch's
-close-out carries — `success`, `partial` or `failed`, given by the worker, or by whatever closed
-a dispatch the worker never closed. The engine never grades on a worker's behalf:
+A node asks what it can form at its first asking point in one set, one entry per question; a
+question it could form there is never held back for a later round. These rules hold for a set:
 
-| Close-out grade | Dispatched node | Run |
-|---|---|---|
-| `success` | `completed` | continues its walk; the declared outputs are exposed |
-| `partial` | unchanged, stays `waiting`; `completed` when the held item is already resolved | asks the held-dispatch question, and its answer decides (below), unless the dispatch's ledger entry records its pull request in `closeout.prs` or its `needs: [permission]` follow-up is `resolved`; then nothing is asked |
-| `failed` | `failed` | ends `RUN-FAILED: dispatch <dispatch-id> failed`, unless a downstream node declares `on: failure` or `on: always` |
-| a stopped dispatch | `stopped` | stops outright, as for a stopped child run |
-| no close-out yet | unchanged, stays `waiting` | nothing is recorded |
-
-A dispatched node — a `workflow:` node carrying `dir:` — waits while its worker runs in the
-member repository. When the dispatch's close-out is graded `partial`, the work was done but
-something is still held, and the node asks one question while still `waiting` (the grade
-table above). It asks only while the hold is live: when the dispatch's ledger entry
-records its pull request in `closeout.prs`, or its `needs: [permission]` follow-up is
-`resolved`, the node is recorded `completed` with a `by: run` decision naming what resolved it,
-and nothing below is asked. A pull request is recorded there as `{repo, number, url}`, and the
-decision names its `url`. Its shape is fixed; only the `<…>` parts are filled, from the
-close-out — `<what is held>` from its summary or its held-command report, and `why` from its
-summary in one line:
-
-```
-{"questions": [{"id": "<node>-dispatch-held", "header": "Dispatch held",
-  "question": "<Node title> closed out partial: its work is done, but <what is held> is still held. How does the run go on?",
-  "why": "<the close-out's summary, in one line>",
-  "allow_other": false,
-  "options": [
-    {"id": "accept", "label": "Accept the work as done", "description": "Records <node> completed and the held item as an open risk; the run goes on."},
-    {"id": "redispatch", "label": "Dispatch the node again", "description": "Sends <node> to its member repository as a new dispatch; nothing after it runs until that one closes out."},
-    {"id": "stop", "label": "Stop the run", "description": "Records <node> stopped and ends the run here; the held item stays held."}]}]}
-```
-
-No option is recommended and the set names no default, so nothing continues on its own. More
-details is never offered: the question carries what is held in its own text. It is never sent
-through the classing write, so no policy settles it.
-
-**A held item already resolved is not asked about.** Before asking, read the dispatch's ledger
-entry (the umbrella runtime's `ledger` verb, op `query`). When its `closeout.prs` records the
-dispatch's pull request, or its `needs: [permission]` follow-up is `resolved`, what was held has
-happened: record the node `completed` with one decision naming what resolved it, `by: run`, its
-`rationale` the ledger entry that shows it —
-`{decision: "Held item resolved: pull request <url> recorded", by: run, rationale: "The
-dispatch's ledger entry records the pull request."}`, `<url>` being the `url`
-of the pull request's `{repo, number, url}` entry, or `{decision: "Held
-item resolved: follow-up <id> resolved by <resolved_by>", by: run, rationale: "The dispatch's
-ledger entry records the follow-up as resolved."}` — and ask nothing. Never
-`by: operator`: nobody answered. Otherwise the question is asked exactly as above.
-
-- **In session** it is asked with the question tool, the same question and the same three
-  options.
-- **Under a cockpit whose `features` list `question-sets`** the waiting node writes the set to
-  the patch file and suspends with `gate-request --node=<node> --patch-file=<the patch file>` —
-  whose brief takes a `waiting` node only when it carries `dir:` — exactly as *When a question
-  suspends* says. The answer is folded as any set's.
-- **Under any other driver** nobody can be asked, and the run stops (*When nobody can be asked*).
-
-After the fold, one `write-state` records what the answer decided:
-
-| Answer | The write |
-|---|---|
-| `accept` | the node `completed`; its summary's `risks` gains `{risk: "Held after dispatch: <what is held>", tag: open}` |
-| `redispatch` | the node `pending`; the ready set dispatches it again through the umbrella runtime's `envelope` verb, as a new dispatch |
-| `stop` | `task.status: stopped`, the node and every unexecuted node `stopped`, then `run-complete` |
-
-## When a question suspends
-
-Under a driver that carries question sets, a node asks what it would have asked in session —
-the clarifications, the opt-ins, the decisions, the bundles — and suspends on them instead of
-taking their defaults. These rules hold:
-
-- **Everything known goes in the first request.** At its first asking point the node gathers
-  every question it can form there into one set, one entry per question, and suspends once. A
-  question it could form there is never held back for a later round.
 - **A follow-up only for what an answer raised, at most two rounds.** When an answer raises a
   question the node could not have formed before — a follow-up, another refinement round, a
   retry after a spent budget, the fix loop's stopping point — the node may send one more set for
@@ -630,14 +518,10 @@ taking their defaults. These rules hold:
   attempt, a later round's answer to the same question is the one in effect: the earlier round's
   stays as history and is never counted as a choice, even when the follow-up words the question
   differently.
-  Past the third, `gate-brief --request` refuses `gate-brief-rounds-spent`, writes nothing, and the
+  Past the third, `gate-brief` refuses `gate-brief-rounds-spent`, writes nothing, and the
   question takes its named default below, recorded `by: default`.
-- **Write before asking, every round.** Whatever the node needs after the answer — its analysis,
-  its draft, the candidates each option stands for, and the answers of the earlier rounds,
-  already recorded on its summary — is on disk before each round suspends: the answer may come
-  back to a fresh session, which continues from the files.
-- **No cap.** A set holds as many questions as the node has. The four-to-a-page limit belongs to
-  the terminal picker, which pages a long set in one turn; it is never written into a request.
+- **No cap.** A set holds as many questions as the node has. The terminal picker pages a long set
+  four to a page in one turn.
 - **Each question's `id` keeps the question id rule**: a lower-case letter first, then lower-case
   letters, digits and hyphens, 2 to 41 characters in all — the shape of a node id. A declared id
   with a suffix counts whole (`<node>-findings-<finding id>`, `convergence-decisions-<area id>`),
@@ -679,20 +563,14 @@ taking their defaults. These rules hold:
   is not on disk, is dropped with a `question-sketch-dropped` warning, never refused. `area-brief`
   fills both from the folder its node's `with: sketches` names.
 
-How it runs: the node writes `{ask?, headline?, questions: [...]}` to the patch file and runs
-`gate-request --node=<itself> --patch-file=<the patch file>`, which suspends exactly as a gate
-does (`references/gates.md` § *Driver-suspended mode — the write order*). The answer is folded as *A question set
-answered* says, and the node carries on `running` with the answers recorded on its summary.
 A node a gate's revise re-ran asks again in its new attempt (`references/gates.md` § *Revising
 at a gate*), its rounds counted afresh from 1; the writer keeps the earlier answers on the summary
 as history, each stamped with its `attempt` — the `question_id` is the question across attempts.
-Anywhere else — no feature, a set the verb refuses as unsupported, or a round past the third —
-nothing is asked and the default is taken. Asking in session anyway is never right: nobody is there.
 
 ## When nobody can be asked
 
 **Every in-node question names its default**, once, in the *Without question sets* line of its
-node's *Asks* part — taken under a driver without question sets, or for a question a node
+node's *Asks* part — taken when nobody can be asked, or for a question a node
 reaches after its follow-up rounds are spent. The families and what each
 takes:
 
@@ -707,7 +585,6 @@ takes:
 | A finding that needs a decision (a review step's finding questions) | nothing is asked; each finding stays open as an `open` risk for the gate, unless the policy classes it |
 | The automatic fix loop's stopping point | When nobody answers the stopping question — the attempt's rounds are spent, nobody can be asked, or its answer was recorded by default or by the run without the policy classing it — and a warning or critical issue is still open, the loop ends undecided: nothing is accepted on anybody's behalf, each open issue stays an `open` risk, the go-on choice is recorded as not taken, the summary recommends no way on (`recommends: {option: null, reason}`), and a critical issue left is a `stop` risk; with nothing above info open, it takes "Continue as is". |
 | An exhausted recovery budget | the node is recorded `failed`, per the engine's *Node conventions*, `has a budget` row |
-| A dispatch closed out partial (*A dispatch closed out partial*) | "Stop the run" — the node, every unexecuted node and the run are recorded `stopped`, and the summary carries what is held as an `open` risk; the work is never accepted and never dispatched again unasked |
 
 `(Recommended)` appears once per question, on the recommended option, whose description (or,
 without descriptions, the question) gives the reason; behind "Choose individually", no option
@@ -719,7 +596,7 @@ recommends.
 list:
 
 ```
-{decision: "User guide off", by: default, question_id: user-docs}
+{decision: "Browser tests off", by: default, question_id: browser-tests}
 ```
 
 `question_id` is the id the node's *Without question sets* line names, and `decision` is the
@@ -730,17 +607,10 @@ answer behind it — Copilot CLI's autopilot, or a skipped, declined or failed q
 recorded `{by: run, actor: {kind: host, id: copilot}}`, and an approval-class one is refused. A
 question the run settles without asking anybody — a fact by the sort (*A fact is what no answer
 would change*), or one the classing writer settled — is `{decision, by: run, rationale}` under
-any permission mode and any driver, never written in the answer shape. A choice nobody could be
-asked takes its default `by: default`, never `by: run`. Under a `cockpit` or `dispatch` driver the
-writer credits an operator-shaped item with no name, `via` or `actor` to the run, unless it is an
-answer the writer folded from a recorded answer block or one it already holds, sent again. An answer's
-`actor.kind` names who acted — `person`, or `coordinator` for the cockpit's coordinator answering
-on a person's behalf (`references/gates.md` § *Provenance*). The older string form,
+any permission mode, never written in the answer shape. A choice nobody could be
+asked takes its default `by: default`, never `by: run`. An answer's
+`actor.kind` names who acted — `person` (`references/gates.md` § *Provenance*). The older string form,
 `defaulted: <id> -> <taken>`, is still read as `by: default`.
-
-**A run started under a driver has its inputs** (`orchestrator.options.inputs`, engine Step 4),
-so a task description or research question is never invented: if one is genuinely missing, stop
-with `RUN-FAILED: <code>` rather than inventing one.
 
 **Two things this never defaults past.** It settles who answers, not what may be waived: an
 unresolved critical issue is not proceeded past — the default fixes what is fixable and carries
@@ -754,10 +624,9 @@ defaulted decision satisfies a completeness self-check and an unasked, unrecorde
 (`references/writing-state.md` § *What the freeze write adds*), the autonomy policy the run applies classes in-node questions too, and one step comes first.
 Without it — always under the built-in default — skip this subsection.
 
-**The classing write.** At its asking point, before it asks anything or suspends, the node sends
+**The classing write.** At its asking point, before it asks anything, the node sends
 the set it would ask to the writer, in one `write-state` patch on its own summary:
-`node_summaries.<node>.question_set` — the same `{ask?, headline?, questions}` object the cockpit
-form takes — and, optionally, `node_summaries.<node>.reasons`, `{<question id>: {rationale?,
+`node_summaries.<node>.question_set` — the same `{ask?, headline?, questions}` object — and, optionally, `node_summaries.<node>.reasons`, `{<question id>: {rationale?,
 assumption?, reversal?}}`, each one line. The writer consumes both and stores neither as sent. It
 classes each question under the policy and the run's autonomy ceiling (its ask level), records the outcome on the
 node's `decisions`, stores the ids still to ask as the node's `asking`, and prints them last:
@@ -791,7 +660,7 @@ policy reads it.
 Propose a lower family only for a question, never a gate, and only when the answer to that test
 is no for every option: nothing any option would do changes the product or who may do it. The
 families line marks each lower family as needing the reader's agreement. The reader is the agent
-`maister:question-reader`, a light call (the brief prints its model and effort), dispatched once
+`dev-flow-lite:question-reader`, a light call (the brief prints its model and effort), dispatched once
 per lowering, in parallel when there are several. Its prompt holds the question text and each
 option's label and description, and nothing else: never the recommended mark, `why`, `details`,
 `header`, evidence, the node's reasons or a family name. Copy its verdict onto the question as
@@ -826,9 +695,7 @@ Failing safe: when the session cannot dispatch the reader, or it returns no well
 send no `reader`; the node never writes or edits a verdict itself, the first family stands, and a
 clarification is asked rather than settled.
 
-A lowered question takes the outcome of its lower class. Under a driver, a question lowered from
-an approval class to a consult class takes its default with advice not obtained, where it would
-have been held. A question still asked keeps the triage it was classed under: the writer stores
+A lowered question takes the outcome of its lower class. A question still asked keeps the triage it was classed under: the writer stores
 it on the node's summary under `asked_triage`, by question id, beside `asking`, and puts it on the
 person's answer when that is recorded — so the run's record shows what was proposed, what the
 reader said and which family applied, as it does for a settled question. A question
@@ -842,7 +709,7 @@ be asked:
 
 | Outcome | When | The writer records | The node |
 |---|---|---|---|
-| settled | the class is within what the autonomy ceiling settles — never a consult or approval class; any driver | `by: run`, with the rationale and the triage | takes it; never asks it |
+| settled | the class is within what the autonomy ceiling settles — never a consult or approval class | `by: run`, with the rationale and the triage | takes it; never asks it |
 | asked | above the autonomy ceiling, and somebody can be asked | the triage under `asked_triage`, then on the answer; the id is printed under `ask:` | asks it, as the sections above say |
 | defaulted | above it, nobody can be asked; a consult-class one is marked advice not obtained | `by: default`, with the triage | takes it |
 | held | an approval-class question nobody can be asked | `by: default`, its triage `held: true`; with nothing recommended, no choice: `decision: "No choice yet — needs your decision"`, `no_choice: true` | goes on provisionally with it, or without one |
@@ -855,15 +722,8 @@ alone", `record` "recorded for you", `consult` "needs advice", `approve` "needs 
 The checkpoint, the gate brief and the dashboard print these; a session naming a class in its own
 sentence uses the same words. Records keep the ids.
 
-Under a terminal driver ask in session only the ids printed under `ask:`; under a cockpit with
-question sets the request carries only those (*When a question suspends*); under any other
-driver they are the unclassed ones and the ones that recommend nothing, and each takes its named
-default, recorded as *When nobody can be asked* says. `ask: none` means nothing is left to ask:
-ask nothing, suspend on nothing, and carry on.
-
-**A relayed answer** to a question set lands as one `by: operator` decision per question. When
-the answer block carries `on_behalf_of`, every one of those decisions carries it too
-(`references/gates.md`, *On whose behalf*).
+Ask in session only the ids printed under `ask:`. `ask: none` means nothing is left to ask:
+ask nothing and carry on.
 
 **A question offering an option only a person can take** is never settled: the writer classes
 it as if the ceiling settled nothing (*An option only a person can take*).

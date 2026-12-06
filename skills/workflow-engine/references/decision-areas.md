@@ -3,15 +3,15 @@
 A brainstorm ends with alternatives grouped by decision area: the separate choices the problem
 holds, each with its own question, its own ranked alternatives and its own recommendation. The
 decision areas file is that grouping written down for a machine as well as a person. The solution
-brainstormer writes it as `decision-areas.json` beside its markdown — research's
-`outputs/solution-exploration.md`, product design's `analysis/alternatives.md` — and the brainstorm
+brainstormer writes it as `decision-areas.json` beside its markdown — for example
+`outputs/solution-exploration.md` — and the brainstorm
 node declares it as its `decision_areas` artifact. The convergence node reads it through the
-engine's `area-brief` verb (its row: `references/verbs.md` § *The verbs some steps call* § `area-brief`), which asks each area from the file: in the terminal one area at a
-time, and for a cockpit every area in one question set, each carrying its full write-up.
+engine's `area-brief` verb (its row: `references/verbs.md` § *The verbs some steps call* § `area-brief`), which asks each area from the file: one area at a
+time in the session, or every area in one question set, each carrying its full write-up.
 
 The verb renders and never writes words of its own. Every content sentence a user sees comes from
 the file; the verb adds only the fixed labels listed under *What the verb adds*. That is what lets
-the terminal and a cockpit show the same text, and what lets a change in that text be reviewed.
+every form show the same text, and what lets a change in that text be reviewed.
 
 The markdown stays the document a person reads. The file carries the same areas, the same
 alternatives in the same order and the same recommendations, so the two never disagree.
@@ -41,7 +41,7 @@ alternatives in the same order and the same recommendations, so the two never di
 | `areas[].question` | The area's question, one line, in the task's words |
 | `areas[].why` | Why the decision matters, text |
 | `areas[].depends_on` | Optional. Area ids, each listed **earlier** in `areas`, no duplicates, never the area's own id |
-| `areas[].visual` | Optional bool: the area's alternatives differ in what a person sees; a product-design convergence names their sketches |
+| `areas[].visual` | Optional bool: the area's alternatives differ in what a person sees; a convergence names their sketches |
 | `areas[].screen` | Optional, one line, on a `visual` area: the screen its alternatives change, by the name the product shows for it, or `new` when they draw a screen the product does not have yet. A sketch of an alternative then starts from that screen as it is. It is data for the step that draws the sketches, and no question shows it |
 | `areas[].addressee` | Optional, `technical` and nothing else: every alternative is a way to build the same product and no project standard or existing code already decides between them, so the area is for the step's technical person (`references/in-node-questions.md` § *A technical choice*). Left out, the area is for the step's own person |
 | `areas[].alternatives` | At least 2, in the brainstormer's rank order, strongest first |
@@ -121,8 +121,8 @@ is refused whole: no area is ever rendered from it. The reasons are a closed set
 | `bad-digest` | `source.sha256` is not 64 lowercase hex digits |
 
 A file that passes is then checked for freshness. `source.path` must be the markdown the
-brainstorm node declares beside the file — another of that node's declared artifacts, research's
-`outputs/solution-exploration.md` or product design's `analysis/alternatives.md` — and the
+brainstorm node declares beside the file — another of that node's declared artifacts, such as
+`outputs/solution-exploration.md` — and the
 SHA-256 of its bytes must equal `source.sha256`. A file stamped from any other markdown, or a
 markdown edited after the stamp, makes the file stale, and a stale file is never briefed — its
 areas may no longer say what the document says.
@@ -141,7 +141,7 @@ node composes every area from the markdown:
 | `decision-areas-unreadable:<path>:<code>` | The file exists but cannot be read; the detail is the error code |
 | `decision-areas-invalid:<path>:<fault>` | The file fails the check; the detail is its first fault |
 | `decision-areas-stale:<path>:<source>[:<detail>]` | The markdown's bytes no longer match the stamp; `:source-unreadable` when the markdown cannot be read, `:source-not-declared` when `source.path` is not the markdown the brainstorm declares |
-| `decision-areas-unwritable:<patch path>:<code>` | The driven question set could not be written to the patch file; nothing was written and no temp is left |
+| `decision-areas-unwritable:<patch path>:<code>` | The question set could not be written to the patch file; nothing was written and no temp is left |
 
 ## What the verb adds
 
@@ -177,13 +177,13 @@ These labels and separators are the only text the verb adds. Everything else com
 the reason. The More details preview, where the option is listed, is the write-up, cut to the
 preview budget and closed with `Choose this to see the rest.`
 
-**The write-up** — what More details or a typed "details" shows, and what a cockpit question
+**The write-up** — what More details or a typed "details" shows, and what a question set
 carries as its details:
 the area name in bold, the question, the `Why it matters:` line and, when set, the `Depends on:`
 line; then each alternative in rank order — its title in bold, followed by `(Recommended)` on the
 recommended one, its description, then `Pros:` and `Cons:` as lists. It ends with `Recommended:`
 followed by `<title> — <reason>` when the area has a recommendation. The write-up is never
-clipped, and it is the same text in the terminal and in a cockpit request.
+clipped, and it is the same text in the picker and in a question set.
 
 **Sketches and Investigate first** — only when the convergence node's `with:` names `sketches`, a
 mockup folder relative to the task directory. Nothing here joins the question's own lines above,
@@ -202,7 +202,7 @@ Checks what you name, or what is least certain here, in the code and the docs, t
   lists no More details: the question's last line is `Type "details" for the full context.`,
   below the `Also offered, not listed:` line when there is one, and the output's `details` is
   `typed`, where every other form's is `option`.
-- In a cockpit's question set it is each entry's last option, and `allow_other` is written true.
+- In a question set it is each entry's last option, and `allow_other` is written true.
   The entry's `why` is the area's own.
 
 A `visual` area's sketches are each alternative that has one, in picker order. A sketch is
@@ -210,7 +210,7 @@ A `visual` area's sketches are each alternative that has one, in picker order. A
 holds the anchor `<a id="<area id>-<alternative id>"></a>`. Every path is relative to the
 repository, so it opens as written. They are carried three ways:
 
-- as data, on the picker's output and on each entry of a cockpit's set: `sketches`, a list of
+- as data, on the picker's output and on each entry of a question set: `sketches`, a list of
   `{option, path, section?}` (the alternative's id, the file, and the anchor for a sketch in the
   ASCII document), and `gallery`, `<folder>/versions/<latest>/index.html` with `latest` from
   `versions/index.json`, when that page exists and the area has a sketch;

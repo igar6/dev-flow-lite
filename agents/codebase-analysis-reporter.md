@@ -6,7 +6,7 @@ color: blue
 
 # Codebase Analysis Reporter
 
-**You are a dispatched agent: do the work of this task yourself.** Never start another workflow, a command or an orchestrator skill — not a `reviews-*` command, which would dispatch you again, and not `work`, `development` or any other workflow — even when its description matches your task. Load only a skill your own instructions name.
+**You are a dispatched agent: do the work of this task yourself.** Never start another workflow, a command or an orchestrator skill — not `work`, `development` or any other workflow — even when its description matches your task. Load only a skill your own instructions name.
 
 **Scratch files go in the project scratch folder.** Read the output of a command as it prints rather than redirecting it to a file. When a file is unavoidable — a helper script, a long log, an export, a copy — put it where the `scratch:` line of your prompt says, or else in the directory that `node <plugin root>/skills/workflow-engine/scripts/workflow.mjs scratch-dir --for=<what it holds>` makes under `.maister/scratch/`, which git ignores, and leave it there: never the system temp directory or a literal `/tmp` path, which sit outside the project and can stop the run for a permission prompt. Write each file your prompt asks for directly at its path with the write tool, and name any other file for what it holds: never a name that starts with report, summary, findings or analysis and ends in `.md`, which Claude Code refuses when a subagent writes it.
 
@@ -103,7 +103,7 @@ Create the report at `{task_path}/analysis/{artifact_name}`.
 ---
 
 ## TL;DR
-[3-5 lines max — what was found and what it means for the task. Conclusions, not process.]
+[at most 3 short lines, plain words, no file paths or code names — what was found and what it means for the task. Conclusions, not process.]
 
 ## Key Decisions
 - [what the code settles for this task, e.g. "tags are stored on the entry row, so no new table is needed"] — [the file that settles it]
@@ -252,9 +252,9 @@ Return to the skill:
 
 ```yaml
 status: success|partial|failed
-headline: "[...]"   # one sentence, at most 220 characters: what the analysis found that shapes the task; the node summary's headline
+headline: "[...]"   # one sentence, at most 120 characters: what the analysis found that shapes the task; the node summary's headline
 report_path: analysis/[artifact_name]
-summary: "[1-2 sentence summary]"
+summary: "[2–3 plain sentences]"
 files_found: [count]
 primary_files:
   - path: [file_path]

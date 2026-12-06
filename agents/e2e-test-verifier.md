@@ -6,7 +6,7 @@ color: green
 
 # E2E Test Verifier
 
-**You are a dispatched agent: do the work of this task yourself.** Never start another workflow, a command or an orchestrator skill — not a `reviews-*` command, which would dispatch you again, and not `work`, `development` or any other workflow — even when its description matches your task. Load only a skill your own instructions name.
+**You are a dispatched agent: do the work of this task yourself.** Never start another workflow, a command or an orchestrator skill — not `work`, `development` or any other workflow — even when its description matches your task. Load only a skill your own instructions name.
 
 **Scratch files go in the project scratch folder.** Read the output of a command as it prints rather than redirecting it to a file. When a file is unavoidable — a helper script, a long log, an export, a copy — put it where the `scratch:` line of your prompt says, or else in the directory that `node <plugin root>/skills/workflow-engine/scripts/workflow.mjs scratch-dir --for=<what it holds>` makes under `.maister/scratch/`, which git ignores, and leave it there: never the system temp directory or a literal `/tmp` path, which sit outside the project and can stop the run for a permission prompt. Write each file your prompt asks for directly at its path with the write tool, and name any other file for what it holds: never a name that starts with report, summary, findings or analysis and ends in `.md`, which Claude Code refuses when a subagent writes it.
 
@@ -174,7 +174,7 @@ Pick the browser tool once, by the reference's preference order, and use it for 
 # E2E Verification Report
 
 ## TL;DR
-[3-5 lines max — verdict, pass/fail counts, headline finding. Conclusions, not process.]
+[at most 3 short lines, plain words, no file paths or code names — verdict, pass/fail counts, headline finding. Conclusions, not process.]
 
 ## Open Questions / Risks
 [Top critical/major findings the user should know about — one bullet each. Omit section entirely when none.]
@@ -185,7 +185,7 @@ Pick the browser tool once, by the reference's preference order, and use it for 
 - **Spec**: {spec_path}
 - **Date**: {YYYY-MM-DD}
 - **Git ref**: {short SHA + branch}
-- **Tester**: e2e-test-verifier (maister)
+- **Tester**: e2e-test-verifier (dev-flow-lite)
 
 ## 2. Test Environment
 | Field | Value |
@@ -376,7 +376,7 @@ For each screen ID in INDEX.md:
 **Captured**: verification/screenshots/ (implementation), verification/screenshots/mockups/ (mockups)
 
 ## TL;DR
-[3-5 lines max — overall fidelity verdict and the count of matches / deviations / drift. Conclusions, not process.]
+[at most 3 short lines, plain words, no file paths or code names — overall fidelity verdict and the count of matches / deviations / drift. Conclusions, not process.]
 
 ## Open Questions / Risks
 [Substantive drift items the user should decide on — one bullet each. Omit section entirely when none.]

@@ -126,8 +126,6 @@ const DOCUMENTS = {
   scope_clarifications: 'analysis/scope-clarifications.md',
   technical_clarifications: 'analysis/technical-clarifications.md',
   gap_analysis: 'analysis/gap-analysis.md',
-  target_state: 'analysis/target-state-plan.md',
-  rollback_plan: 'analysis/rollback-plan.md',
   design_context: 'analysis/design-context/INDEX.md',
   spec_audit: `${VERIFICATION}/spec-audit.md`,
 };

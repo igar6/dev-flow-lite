@@ -1,6 +1,6 @@
 ---
-name: maister:quick-dev
-description: Implement a task directly with Maister standards enforcement (no planning mode)
+name: dev-flow-lite:quick-dev
+description: Implement a task directly with dev-flow-lite standards enforcement (no planning mode)
 argument-hint: "[task description]"
 ---
 
@@ -18,6 +18,6 @@ This works exactly as if you asked the main agent to implement the task directly
 
 4. **Verify compliance (mandatory)** — After implementing, verify each applicable standard as the reference's *Verifying the checklist* says for work with no plan — report a **Standards Compliance Checklist** (pass/fail per guideline, each annotated with its source file) in your summary, alongside what changed and any tests run. Address any failure before marking the task complete.
 
-5. **Keep the docs index whole** — Never edit `.maister/docs/INDEX.md` or anything under `.maister/docs/standards/`; name every document you changed under `.maister/docs/` in your summary. A convention worth keeping is suggested in one line for `/maister:standards-update`, never written into a standards file here.
+5. **Keep the docs index whole** — Never edit `.maister/docs/INDEX.md` or anything under `.maister/docs/standards/`; name every document you changed under `.maister/docs/` in your summary. A convention worth keeping is suggested in one line for `/dev-flow-lite:standards-update`, never written into a standards file here.
 
-If `.maister/docs/INDEX.md` does not exist, implement normally and note: "No Maister standards found. Consider running `/maister:init`."
+If `.maister/docs/INDEX.md` does not exist, implement normally and note: "No dev-flow-lite standards found. Consider running `/dev-flow-lite:init`."

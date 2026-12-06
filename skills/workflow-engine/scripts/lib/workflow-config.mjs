@@ -10,6 +10,8 @@
  *       explainers:
  *         spec-audit: false                # no explainer page for the spec
  *       auto_continue: [planning-approval] # take the gate's continue
+ *       max_task_groups: 4                 # the plan's most task groups
+ *       reviewers: [code-risk]             # the verification's review panel
  *
  * `html_companions` has the shape and meaning of a definition's block: a
  * step's list replaces the one the definition, its overlays and the profile
@@ -25,6 +27,15 @@
  * asking, recorded `by: config`. Only a gate with exactly one continue, which
  * sets no value and grants nothing, may be listed: the project's config never
  * grants a permission and never picks between continues.
+ *
+ * `max_task_groups` is a whole number from 1 to 20, the most task groups a
+ * plan of this workflow may have, for a workflow that declares the
+ * `max_task_groups` input; a run's own input wins over it, and with neither the
+ * plan's planner caps at 4.
+ *
+ * `reviewers` is the verification's review panel, a non-empty list drawn from
+ * `REVIEWER_STEMS`, for a workflow with a step run by the implementation
+ * verifier; unset, all three review.
  *
  * Nothing here is graph data. The block is judged against the folded graph —
  * the definition with every overlay and the profile applied — when a run is
@@ -47,7 +58,10 @@ import { EXPLAINER_SUFFIX, explainerOf, isCompanionList } from './companions.mjs
 const CONFIG = path.join('.maister', 'config.yml');
 
 /** The keys one workflow's entry takes. */
-export const WORKFLOW_CONFIG_KEYS = ['html_companions', 'explainers', 'auto_continue'];
+export const WORKFLOW_CONFIG_KEYS = ['html_companions', 'explainers', 'auto_continue', 'max_task_groups', 'reviewers'];
+
+/** The verification's reviewers, by findings-file stem, in panel order. */
+export const REVIEWER_STEMS = ['spec-conformance', 'code-risk', 'simplicity'];
 
 /**
  * The `workflows` block of a project's `config.yml`: `{file, block, errors}`,
@@ -199,6 +213,39 @@ export function judgeWorkflowConfig({ entry, name, folded, file, project }) {
         kept.push(id);
       });
       if (kept.length) config.auto_continue = kept;
+    }
+  }
+
+  if (Object.hasOwn(entry, 'max_task_groups')) {
+    const value = entry.max_task_groups;
+    const where = `${at}.max_task_groups`;
+    const number = typeof value === 'string' && /^\d+$/.test(value.trim()) ? Number(value.trim()) : value;
+    const inputs = isMap(folded?.inputs) ? folded.inputs : {};
+    if (!Object.hasOwn(inputs, 'max_task_groups')) {
+      warn(where, `${name} declares no max_task_groups input, so nothing reads it; it is ignored`);
+    } else if (!Number.isInteger(number) || number < 1 || number > 20) {
+      warn(where, `a whole number from 1 to 20 is expected, not ${describe(value)}; it is ignored, and the plan caps at 4`);
+    } else {
+      config.max_task_groups = number;
+    }
+  }
+
+  if (Object.hasOwn(entry, 'reviewers')) {
+    const list = entry.reviewers;
+    const where = `${at}.reviewers`;
+    const verifies = Object.values(nodes).some(node => isMap(node) && node.uses === 'skill:implementation-verifier');
+    if (!verifies) {
+      warn(where, `${name} has no verification step, so nothing reads it; it is ignored`);
+    } else if (!Array.isArray(list) || list.length === 0) {
+      warn(where, `a non-empty list drawn from ${REVIEWER_STEMS.join(', ')} is expected, not ${describe(list)}; it is ignored, and all three review`);
+    } else {
+      const kept = [];
+      list.forEach((stem, index) => {
+        if (!REVIEWER_STEMS.includes(stem)) warn(`${where}.${index}`, `not a reviewer: the reviewers are ${REVIEWER_STEMS.join(', ')}; it is ignored`);
+        else if (!kept.includes(stem)) kept.push(stem);
+      });
+      if (kept.length) config.reviewers = REVIEWER_STEMS.filter(stem => kept.includes(stem));
+      else warn(where, 'no reviewer is left, so all three review');
     }
   }
   return { config: Object.keys(config).length ? config : null, warnings };

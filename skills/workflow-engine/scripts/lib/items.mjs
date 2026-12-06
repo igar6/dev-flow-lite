@@ -97,7 +97,7 @@ export const RISK_TAGS = ['open', 'tradeoff', 'followup', 'stop', 'resolved', 'l
 export const ARTIFACT_ROLES = ['primary', 'review', 'evidence', 'log'];
 
 /** How long a `headline` may run: one sentence a reader takes in at a glance. */
-export const HEADLINE_MAX = 220;
+export const HEADLINE_MAX = 120;
 
 /** Between a risk and the change that would resolve it: `<risk> → <what would change>`. */
 const CHANGE_ARROW = /\s+(?:→|->)\s+/;

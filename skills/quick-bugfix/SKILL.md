@@ -1,5 +1,5 @@
 ---
-name: maister:quick-bugfix
+name: dev-flow-lite:quick-bugfix
 description: Quick bug fix with TDD red/green gates and complexity escalation
 argument-hint: "[bug description]"
 ---
@@ -13,19 +13,19 @@ For complex bugs that grow beyond a quick fix, offers to switch to a full develo
 ## Usage
 
 ```bash
-/maister:quick-bugfix "Login form submits twice on slow connections"
-/maister:quick-bugfix "API returns 500 when email contains special characters"
-/maister:quick-bugfix "Dark mode toggle doesn't persist after refresh"
+/dev-flow-lite:quick-bugfix "Login form submits twice on slow connections"
+/dev-flow-lite:quick-bugfix "API returns 500 when email contains special characters"
+/dev-flow-lite:quick-bugfix "Dark mode toggle doesn't persist after refresh"
 ```
 
 ## When to Use
 
-**Use `/maister:quick-bugfix` when:**
+**Use `/dev-flow-lite:quick-bugfix` when:**
 - Bug is reasonably scoped and reproducible
 - You have a clear description of expected vs actual behavior
 - Fix likely touches a small number of files
 
-**Use `/maister:development` instead when:**
+**Use `/dev-flow-lite:development` instead when:**
 - Bug requires architectural changes
 - Multiple subsystems are involved
 - You need formal specification and planning
@@ -53,7 +53,7 @@ Discover the project's standards as part of analysis and planning (Steps 3–4),
 - **Then read the specific standard files it points to that match the bug area** (e.g. API bug → api + error-handling standards; form bug → validation + frontend standards; query bug → data standards). Reading INDEX.md alone is NOT sufficient — this is mandatory.
 - Apply the matched standards in the fix plan (Step 4) and during implementation (Step 6).
 
-If `.maister/docs/INDEX.md` does not exist, note it and suggest `/maister:init` in the completion summary.
+If `.maister/docs/INDEX.md` does not exist, note it and suggest `/dev-flow-lite:init` in the completion summary.
 
 ### Step 3: Analyze & Assess Complexity
 
@@ -74,7 +74,7 @@ Assess whether this bug exceeds quick-fix scope. If **2 or more** of these signa
 **If escalation triggered:**
 
 Use AskUserQuestion — "This bug looks bigger than a quick fix: \<the signals, in a few words\>. How should it go on?":
-  1. "Switch to a full development run (Recommended): \<the strongest signal\>" — invoke `maister:development` with the Skill tool now, its argument the bug description followed by the analysis so far (root-cause hypothesis, affected files, covering tests), so the run starts from it; this quick fix ends here
+  1. "Switch to a full development run (Recommended): \<the strongest signal\>" — invoke `dev-flow-lite:development` with the Skill tool now, its argument the bug description followed by the analysis so far (root-cause hypothesis, affected files, covering tests), so the run starts from it; this quick fix ends here
   2. "Continue with the quick fix" — proceed, accepting the complexity
 
 **If no escalation needed or user chooses to continue:** proceed to Step 4.
@@ -104,7 +104,7 @@ Standards context from Step 2 and analysis from Step 3 MUST inform the plan.
 ## Applicable Standards
 
 [List each standard file read, with key guidelines extracted from each.
-If no standards exist: "No Maister standards found. Consider running `/maister:init`."]
+If no standards exist: "No dev-flow-lite standards found. Consider running `/dev-flow-lite:init`."]
 
 ## Standards Compliance Checklist
 
@@ -164,7 +164,7 @@ If any section is missing, add it before calling ExitPlanMode.
 - Maximum 3 fix-and-verify iterations
 
 **If still failing after 3 attempts:**
-- Stop and report the findings, then ask as the escalation check does: "Switch to a full development run (Recommended): three fixes did not pass" starts `maister:development` with the findings; "Stop here" leaves the change as it is
+- Stop and report the findings, then ask as the escalation check does: "Switch to a full development run (Recommended): three fixes did not pass" starts `dev-flow-lite:development` with the findings; "Stop here" leaves the change as it is
 
 ### Step 7: Summary
 
@@ -180,7 +180,7 @@ If any section is missing, add it before calling ExitPlanMode.
 
 **Post-implementation standards check (mandatory):** after the test is green, go through the `## Standards Compliance Checklist` from the plan file and verify each item as the reference's *Verifying the checklist* says — mark pass/fail and report it in the summary. Address any failure before marking the task complete.
 
-**Docs index (mandatory):** the fix never edits `.maister/docs/INDEX.md` or anything under `.maister/docs/standards/`; name every document it changed under `.maister/docs/` in the summary. A convention worth keeping is suggested in one line for `/maister:standards-update`, never written into a standards file here.
+**Docs index (mandatory):** the fix never edits `.maister/docs/INDEX.md` or anything under `.maister/docs/standards/`; name every document it changed under `.maister/docs/` in the summary. A convention worth keeping is suggested in one line for `/dev-flow-lite:standards-update`, never written into a standards file here.
 
 ---
 
@@ -191,6 +191,6 @@ If any section is missing, add it before calling ExitPlanMode.
 Proceed with the bug fix normally, then note:
 
 ```
-"No Maister standards found. Consider running `/maister:init` to initialize
+"No dev-flow-lite standards found. Consider running `/dev-flow-lite:init` to initialize
 project documentation and coding standards for better consistency."
 ```

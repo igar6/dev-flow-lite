@@ -140,7 +140,7 @@ const BY_PLAN_TIER = 'by-plan-tier';
 const UNASSESSED = 'standard';
 
 /**
- * Maister's own table: the ladder with a cell per host, the light rung on high
+ * dev-flow-lite's own table: the ladder with a cell per host, the light rung on high
  * effort, the clerical agents and the built-in explore agent on `light`, the
  * docs operator and the standards scanner on the session's model on Claude
  * Code and on `standard` on Copilot, where the session's model may be any, and
@@ -186,9 +186,54 @@ export const SHIPPED = Object.freeze({
   workflows: {
     development: { nodes: { verification: { agents: { 'task-group-implementer': { model: INHERIT } } } } },
     performance: { nodes: { verification: { agents: { 'task-group-implementer': { model: INHERIT } } } } },
-    migration: { nodes: { 'issue-resolution': { agents: { 'task-group-implementer': { model: INHERIT } } } } },
   },
 });
+
+/**
+ * `depth: 1–5` in the project's block: one number for how hard the run's
+ * agents think, expanded into `agents` entries before the block is judged
+ * (`expandDepth`), so every reader sees a plain block. An agent the project's
+ * own `agents` names keeps its own entry; the shipped table answers for every
+ * agent a level leaves out. 3 is the shipped table itself, spelled out.
+ *
+ *   depth  reviewers          implementers (allowed / unassessed / ceiling)  Explore             analysis, spec and plan
+ *   1      light, medium      light / light / standard                      light, low          standard, medium
+ *   2      standard, medium   light,standard / light / standard             light               standard
+ *   3      deep (std on Cop.) light,standard,deep / standard / deep         light               session's model
+ *   4      deep, high         standard,deep / standard / deep               standard, high      deep, high
+ *   5      deep, max          deep / deep / deep                            standard, high      deep, max
+ */
+export const DEPTHS = Object.freeze({
+  1: { review: { tier: 'light', effort: 'medium' }, implementer: { allowed: ['light'], unassessed: 'light', ceiling: 'standard' }, explore: { tier: 'light', effort: 'low' }, author: { tier: 'standard', effort: 'medium' } },
+  2: { review: { tier: 'standard', effort: 'medium' }, implementer: { allowed: ['light', 'standard'], unassessed: 'light', ceiling: 'standard' }, explore: { tier: 'light' }, author: { tier: 'standard' } },
+  3: { review: { tier: { claude: 'deep', copilot: 'standard' } }, implementer: { allowed: ['light', 'standard', 'deep'], unassessed: 'standard', ceiling: { claude: 'deep', copilot: 'standard' } }, explore: { tier: 'light' }, author: { tier: INHERIT } },
+  4: { review: { tier: 'deep', effort: 'high' }, implementer: { allowed: ['standard', 'deep'], unassessed: 'standard', ceiling: 'deep' }, explore: { tier: 'standard', effort: 'high' }, author: { tier: 'deep', effort: 'high' } },
+  5: { review: { tier: 'deep', effort: 'max' }, implementer: { allowed: ['deep'], unassessed: 'deep', ceiling: 'deep' }, explore: { tier: 'standard', effort: 'high' }, author: { tier: 'deep', effort: 'max' } },
+});
+
+/** Which agents each column of a depth covers. */
+const DEPTH_AGENTS = {
+  review: ['spec-conformance-review', 'code-risk-review', 'simplicity-review', 'spec-auditor'],
+  explore: ['Explore'],
+  author: ['gap-analyzer', 'specification-creator', 'implementation-planner'],
+};
+
+/**
+ * A project block with its `depth` expanded: `{block, error}`, `error` the
+ * reason a depth is refused, which refuses the block whole as any error does.
+ */
+export function expandDepth(block) {
+  if (!isMap(block) || !Object.hasOwn(block, 'depth')) return { block, error: null };
+  const { depth: raw, ...rest } = block;
+  const level = typeof raw === 'string' && /^[1-5]$/.test(raw.trim()) ? Number(raw.trim()) : raw;
+  if (!Object.hasOwn(DEPTHS, level)) return { block: null, error: `depth is a whole number from 1 to 5, not ${describe(raw)}` };
+  const set = DEPTHS[level];
+  const agents = {};
+  for (const [column, names] of Object.entries(DEPTH_AGENTS)) for (const name of names) agents[name] = { ...set[column] };
+  agents['task-group-implementer'] = { choose: BY_PLAN_TIER, ...set.implementer };
+  const own = isMap(rest.agents) ? rest.agents : {};
+  return { block: { ...rest, agents: { ...agents, ...own } }, error: null };
+}
 
 /** The keys of each level. A key outside its level's set warns and is dropped. */
 const BLOCK_KEYS = ['tiers', 'presets', 'default', 'agents', 'workflows'];
@@ -250,7 +295,10 @@ export function readConfigBlock(root) {
     return { file, block: null, errors: [{ file, path: error?.path || 'subagents', message: error?.message ?? 'cannot be read' }] };
   }
   const block = parsed.doc.subagents;
-  return { file, block: block === null || block === undefined ? null : block, errors: [] };
+  if (block === null || block === undefined) return { file, block: null, errors: [] };
+  const expanded = expandDepth(block);
+  if (expanded.error !== null) return { file, block: null, errors: [{ file, path: 'subagents.depth', message: expanded.error }] };
+  return { file, block: expanded.block, errors: [] };
 }
 
 /**
@@ -950,9 +998,9 @@ export function shippedHost() {
 export function shippedPluginName() {
   try {
     const manifest = JSON.parse(fs.readFileSync(path.join(pluginRoot(), '.claude-plugin', 'plugin.json'), 'utf8'));
-    return typeof manifest?.name === 'string' && manifest.name !== '' ? manifest.name : 'maister';
+    return typeof manifest?.name === 'string' && manifest.name !== '' ? manifest.name : 'dev-flow-lite';
   } catch {
-    return 'maister';
+    return 'dev-flow-lite';
   }
 }
 

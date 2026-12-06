@@ -310,6 +310,26 @@ var MAISTER_FAMILY = (function () {
     window.addEventListener('resize', update);
   }
 
+  /** A link to an anchor inside a closed fold opens the folds around it, on load and on every jump. */
+  function foldsForAnchors(doc) {
+    function reveal() {
+      var id = decodeURIComponent((window.location.hash || '').slice(1));
+      if (!id) return;
+      var target = doc.getElementById(id);
+      if (!target) return;
+      var opened = false;
+      for (var node = target.parentNode; node && node !== doc; node = node.parentNode) {
+        if (node.tagName === 'DETAILS' && !node.open) {
+          node.open = true;
+          opened = true;
+        }
+      }
+      if (opened) target.scrollIntoView();
+    }
+    window.addEventListener('hashchange', reveal);
+    reveal();
+  }
+
   /** Every fold opened for printing, and closed again after, as each was. */
   function foldsForPrint(doc) {
     var opened = [];
@@ -439,6 +459,7 @@ var MAISTER_FAMILY = (function () {
     localTimes(doc);
     markContents(doc);
     foldsForPrint(doc);
+    foldsForAnchors(doc);
     followProgress(doc);
     function arrived(data) {
       if (!hasPages(data)) {

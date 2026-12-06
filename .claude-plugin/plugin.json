@@ -1,14 +1,11 @@
 {
-  "name": "maister",
+  "name": "dev-flow-lite",
   "version": "3.1.0",
-  "description": "Structured, standards-aware development workflows for Claude Code",
+  "description": "A lite fork of the original plugin: structured, standards-aware development workflows for Claude Code",
   "types": "./types/index.d.ts",
   "author": {
-    "name": "Skillpanel",
-    "email": "marek@skillpanel.com"
+    "name": "Iga Rygielska"
   },
   "license": "MIT",
-  "repository": "https://github.com/SkillPanel/maister",
-  "homepage": "https://github.com/SkillPanel/maister",
   "keywords": ["sdlc", "workflows", "specification", "tdd", "code-review", "standards"]
 }

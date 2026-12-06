@@ -39,11 +39,6 @@
  *                  node-brief prints it, or the closing patch's line; a walk
  *                  that cannot finish prints one `warning:` line and the
  *                  `next:` line the state then gives, at exit 0
- *   gate-request   --state, --patch-file (or the request as JSON on stdin);
- *                  or --state, --node [--reask | --patch-file holding the
- *                  node's question set], the request built as gate-brief
- *                  --request builds it                        the files written
- *                  (the request file, the gate index and the pending marker);
  *                  a gate its guard skips is refused `gate-guard-false`, as
  *                  `gate-brief` refuses it, before anything is written; each
  *                  option's effect is set from the frozen definition, so a
@@ -67,14 +62,6 @@
  *                  Refused while a merge is in progress, and unless the base
  *                  is an ancestor of the target and the target an ancestor of
  *                  HEAD
- *   update-branch-result  --state and/or --result, optional --checks,
- *                  --patch-file (<target dir>/.update-branch-draft.json) or
- *                  the draft as JSON on stdin                 JSON on stdout
- *                  (the result `update-branch` leaves: the session's draft
- *                  checked against its shape, the facts git and the run
- *                  record added — branch, full shas, the merge commit, the
- *                  start commit moved, the driver, the runner's checks — and
- *                  written whole to --result, else <run>/update-branch.json)
  *   prior-context  --state, optional --background, --node     the prior phases'
  *                  decisions and risks as markdown to paste into a delegate
  *                  prompt; with --node, the node's run context first and a
@@ -102,7 +89,7 @@
  *                  structured object every surface projects from; --json the
  *                  in-session picker projected from it for the asking tool
  *                  (--picker), with the full brief as `more_details`;
- *                  --request the whole driven gate request, its question
+ *                  --request the whole gate request, its question
  *                  opened by a line asking for the note when --reask names
  *                  the revise answered without one; --oneline the
  *                  one-line fallback a request's summary carries; --ask the
@@ -125,7 +112,7 @@
  *                  the brainstorm node itself
  *                                                             one decision
  *                  area of the brainstorm: the picker as JSON, the write-up as
- *                  markdown, or the driven question set written to the patch
+ *                  markdown, or the question set written to the patch
  *                  file; --check reports whether the file is valid and stamped
  *                  from the markdown as it stands; a file it cannot use is a
  *                  warning and nothing to paste — reads the run, writes no state
@@ -278,16 +265,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isNewerVersion, readDefinition } from './lib/definition.mjs';
-// Shared with the session-start hook, which warns on the same detection, so it
-// sits at the plugin root beside `canonical.mjs` rather than in this skill.
-import { findEditionCollision } from '../../../lib/editions.mjs';
 import { NOTE_LINE, NO_OPTIONS_LINE, QUESTION_LINE, askText, gateTarget, printedAsk, recordAsk } from './lib/ask-record.mjs';
-// Shared with the umbrella runtime's `--input-file`: one rule for a document
-// read from a fixed file instead of stdin.
+// One rule for a document read from a fixed file instead of stdin.
 import { anchoredFile, consume as consumeFile, readFileText } from '../../../lib/input-file.mjs';
 import { GROUP_ID_RULE, parseGroupList } from './lib/group-id.mjs';
 import { rowSuffix } from './lib/reference.mjs';
-// Shared with the umbrella runtime too: one bounded read of a document on stdin.
+// One bounded read of a document on stdin.
 import { readStdin, STDIN_IDLE_MS } from '../../../lib/stdin.mjs';
 
 /** The exit-code table, named so no call site writes a bare integer. */
@@ -324,7 +307,6 @@ const VERBS = {
   // `--node` (with `--reask`, or a question set in the patch file) has the
   // verb build the request itself, as `gate-brief --request` builds it, so
   // the document never passes through the caller.
-  'gate-request': { module: 'gate.mjs', flags: ['state', 'patch-file', 'node', 'reask'] },
   // A gate's revise option, carried out. `--node` and `--option` because the
   // state records no "current" gate and no chosen option until this write
   // records it; the note travels in the patch file for `write-state`'s reason.
@@ -335,18 +317,7 @@ const VERBS = {
   // `--to` (a commit in place of the base rule) and `--reason` are all a
   // caller can say.
   'move-base': { module: 'move-base.mjs', flags: ['state', 'to', 'reason'] },
-  // The result `update-branch` leaves for a caller to read. `--state` names the
-  // run whose start commit it reports and, without `--result`, where the file
-  // goes; `--result` is for a call that names its own place, with or without a
-  // run. `--checks` is the test-suite runner's findings file, read before its
-  // scratch directory goes. The draft's one file sits beside the result.
-  'update-branch-result': { module: 'update-branch-result.mjs', flags: ['state', 'result', 'checks', 'patch-file'] },
-  // Three flags, where the other two state verbs take one: the outbox root and
-  // the dispatch id are not derivable from a run directory. They are the
-  // dispatch's, not the run's, and the worker already holds both — its seed
-  // hands them over under exactly these two spellings for the outbox verb it
-  // publishes with.
-  'run-complete': { module: 'complete.mjs', flags: ['state', 'outbox', 'dispatch-id'] },
+  'run-complete': { module: 'complete.mjs', flags: ['state'] },
   // One of the two verbs that read a run and write nothing. One flag, for
   // `write-state`'s reason: the summaries it renders are found inside the
   // state file, so there is nothing else a caller could name
@@ -370,22 +341,22 @@ const VERBS = {
   // state records no "current" one while a question is being composed; the
   // gate is checked against the frozen graph, so a wrong id is refused rather
   // than rendered. One form flag at most: `--checkpoint` is the structured
-  // checkpoint itself, which an editor panel or a cockpit reads; `--json` the
+  // checkpoint itself, which an editor panel reads; `--json` the
   // in-session picker projected from it, and `--picker` says which tool asks:
   // `rich` for one that shows option previews, `plain` for one that takes
   // labels only — the build rewrites the one into the other per tool;
-  // `--request` the driven gate request, whole, so a driver composes nothing;
+  // `--request` the gate request, whole, so a caller composes nothing;
   // `--oneline` the one-line fallback that request's summary carries.
   // `--patch-file` carries the question set a running node asks inside
-  // itself, from the one place a patch is read, so the request a driver
-  // suspends on is built by the same verb a gate's is.
+  // itself, from the one place a patch is read, so its request is built by
+  // the same verb a gate's is.
   'gate-brief': { module: 'gate-brief.mjs', flags: ['state', 'node', 'oneline', 'json', 'picker', 'checkpoint', 'request', 'reask', 'patch-file', 'ask', 'note', 'details'] },
   // One decision area of a brainstorm, rendered from the file it wrote, so a
   // convergence node pastes its questions instead of composing them. `--node`
   // for `gate-brief`'s reason, and because the file is found through that
-  // node's `with:`; `--area` repeatable for the driven set, which may carry
+  // node's `with:`; `--area` repeatable for the question set, which may carry
   // only some areas. `--json` and `--picker` as in `gate-brief`; `--patch-file`
-  // is the one place the set is written, so a driver hands it on unchanged.
+  // is the one place the set is written, so it is handed on unchanged.
   // `--check` asks only whether the file still matches its markdown, so a
   // corrected brainstorm is caught before the convergence asks from it.
   'area-brief': { module: 'area-brief.mjs', flags: ['state', 'node', 'area', 'json', 'picker', 'patch-file', 'ask', 'details', 'check'] },
@@ -410,7 +381,7 @@ const VERBS = {
   // write of the hand-off records a decision time.
   'subrun-handoff': { module: 'subrun-handoff.mjs', flags: ['state', 'node', 'at'] },
   // Context brought into the run from elsewhere, copied by the one script a
-  // driven session can always run, never by a shell copy its permissions may
+  // session can always run, never by a shell copy its permissions may
   // refuse. `--from` repeats, one source each; `--as` renames the one source,
   // so a document lands under the fixed name the steps after it read.
   import: { module: 'context-import.mjs', flags: ['state', 'to', 'from', 'as'] },
@@ -475,11 +446,9 @@ const USAGE = {
   'wave-start': '--plan=<implementation-plan.md> --wave=<wave number> --groups=<id>[,<id>…]',
   'group-done': '--plan=<implementation-plan.md> --groups=<id>[,<id>…] --entry-file=<plan folder>/.work-log-entry.md',
   'write-state': '--state=<orchestrator-state.yml> [--patch-file=<patch file> | the patch as JSON on stdin] [--host=<claude or copilot>, at the freeze] [--no-open] [--next]',
-  'gate-request': '--state=<orchestrator-state.yml> (--patch-file=<request file> | the request as JSON on stdin | --node=<gate or running node> (--reask=<revise option> | --patch-file=<the node\'s question set>))',
   'gate-revise': '--state=<orchestrator-state.yml> --node=<gate> --option=<revise option> [--patch-file=<note file> | the note as JSON on stdin]',
   'move-base': '--state=<orchestrator-state.yml> [--to=<commit>] [--reason=<text>]',
-  'update-branch-result': '[--state=<orchestrator-state.yml>] [--result=<result file>], at least one of them, [--checks=<findings file>] [--patch-file=<target dir>/.update-branch-draft.json | the draft as JSON on stdin]',
-  'run-complete': '--state=<orchestrator-state.yml> [--outbox=<outbox root> --dispatch-id=<dispatch id>, in a dispatched run]',
+  'run-complete': '--state=<orchestrator-state.yml>',
   'prior-context': '--state=<orchestrator-state.yml> [--background] [--node=<node>]',
   'run-context': '--state=<orchestrator-state.yml> --node=<node about to delegate>',
   'node-brief': '--state=<orchestrator-state.yml> --node=<node about to run>',
@@ -503,7 +472,7 @@ const USAGE = {
   reference: '--at=<file>[ § <heading>[ § <row>]]…',
 };
 
-/** This plugin's root, three levels above this file: what the edition check locates. */
+/** This plugin's root, three levels above this file. */
 const PLUGIN_ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 
 /**
@@ -699,29 +668,7 @@ function readSources(flags) {
     errors.push(...overlay.errors);
     overlays.push(overlay);
   }
-  return { definition, overlays, errors: withEditionCause(errors) };
-}
-
-/**
- * A definition that does not exist is, with two editions enabled, most likely
- * one only the other edition ships: the loader drew this skill from one of
- * them and the workflow from the other. The missing-file message alone names
- * the symptom, so the collision is appended to it as the cause. Checked only
- * when a file is missing, so an ordinary read pays nothing for it.
- */
-function withEditionCause(errors) {
-  const missing = errors.filter(error => error.file && !fs.existsSync(error.file));
-  if (!missing.length) return errors;
-  const collision = editionCollision(process.env.CLAUDE_PROJECT_DIR || process.cwd());
-  if (!collision) return errors;
-  return errors.map(error => (missing.includes(error)
-    ? { ...error, message: `${error.message}. ${collision.message}` }
-    : error));
-}
-
-/** The edition collision this session is in, or null; see `lib/editions.mjs`. */
-function editionCollision(projectDir) {
-  return findEditionCollision({ pluginRoot: PLUGIN_ROOT, projectDir });
+  return { definition, overlays, errors };
 }
 
 /**
@@ -747,20 +694,12 @@ function report(payload) {
  * Load the module a verb delegates to. A missing module is an internal failure
  * with a named cause on stderr — the one thing it must never be is silent.
  */
-/** Whether `lib/<name>` ships in this edition of the plugin. */
-function moduleAvailable(name) {
-  return fs.existsSync(fileURLToPath(new URL(`./lib/${name}`, import.meta.url)));
-}
-
-/** The one message a driven run reads when it cannot suspend at a gate. */
-const GATE_REQUEST_UNAVAILABLE = 'gate-request-unavailable: this edition of the plugin carries no gate module, so a driven run cannot suspend at a gate. Stop with RUN-FAILED: gate-request-unavailable; never ask in session and never take a default answer.';
-
 async function loadModule(name) {
   const specifier = new URL(`./lib/${name}`, import.meta.url);
   // Resolved through `fileURLToPath` rather than `url.pathname`, which on
   // Windows yields a leading-slash path no `fs` call can stat.
   if (!fs.existsSync(fileURLToPath(specifier))) {
-    throw new Error(`the module lib/${name} is not included in this edition of the plugin, so the verb cannot run`);
+    throw new Error(`the module lib/${name} is not included in this plugin, so the verb cannot run`);
   }
   try {
     return await import(specifier.href);
@@ -972,10 +911,6 @@ async function runWriteState(flags) {
   }
   const module = await loadModule(VERBS['write-state'].module);
   const write = entryOf(module, 'writeState', VERBS['write-state'].module);
-  // The verb that freezes a run and carries every write after it, so refusing
-  // here refuses both a start and a resume — including a driven one, where the
-  // session-start warning is never read. Before stdin, so nothing is written.
-  if (refusedForEditions(module, flags)) return EXIT.REJECTED;
   const input = await readInput(flags, 'the patch');
   const result = write({ state: flags.state, patch: input.document, host: flags.host ?? null });
   // Only the freeze prints a banner, and a retried freeze prints none, so the
@@ -1071,15 +1006,6 @@ async function openAfter(flags) {
   return 'failed';
 }
 
-/** `edition-collision` for a verb that writes state, reported before anything is read. */
-function refusedForEditions(module, flags) {
-  const collision = editionCollision(process.env.CLAUDE_PROJECT_DIR
-    || (typeof module.projectRootOf === 'function' ? module.projectRootOf(path.dirname(path.resolve(flags.state))) : null));
-  if (!collision) return false;
-  process.stderr.write(`edition-collision: ${collision.message}\n`);
-  return true;
-}
-
 /**
  * Send a run back from a gate by one of its revise options.
  *
@@ -1092,8 +1018,6 @@ async function runGateRevise(flags) {
   if (!flags.state) throw new UsageError('gate-revise needs --state');
   if (!flags.node) throw new UsageError('gate-revise needs --node');
   if (!flags.option) throw new UsageError('gate-revise needs --option');
-  const state = await loadModule(VERBS['write-state'].module);
-  if (refusedForEditions(state, flags)) return EXIT.REJECTED;
   const input = await readInput(flags, 'the revise note');
   const module = await loadModule(VERBS['gate-revise'].module);
   const revise = entryOf(module, 'gateRevise', VERBS['gate-revise'].module);
@@ -1118,8 +1042,6 @@ async function runGateRevise(flags) {
  */
 async function runMoveBase(flags) {
   if (!flags.state) throw new UsageError('move-base needs --state');
-  const state = await loadModule(VERBS['write-state'].module);
-  if (refusedForEditions(state, flags)) return EXIT.REJECTED;
   const module = await loadModule(VERBS['move-base'].module);
   const move = entryOf(module, 'moveBase', VERBS['move-base'].module);
   const result = move({ state: flags.state, to: flags.to ?? null, reason: flags.reason ?? null });
@@ -1136,40 +1058,6 @@ async function runMoveBase(flags) {
     process.stdout.write(`\nmoved: ${from} → ${to} (${rule})\n`);
   }
   return code;
-}
-
-/**
- * Write the result `update-branch` leaves. Reported like `runner-result`: the
- * written file and the document as JSON on stdout, a refusal's code first on
- * stderr at exit 1 with the draft file kept for correcting, and the draft file
- * deleted once the result landed. The draft comes on stdin or from the one
- * file beside the result (`DRAFT_FILE`). Without a run the project root is the
- * working directory, as for `review-brief --task-path`.
- */
-async function runUpdateBranchResult(flags) {
-  if (flags.state === undefined && flags.result === undefined) {
-    throw new UsageError('update-branch-result needs --state (the run\'s orchestrator-state.yml), --result (the file to write), or both');
-  }
-  const module = await loadModule(VERBS['update-branch-result'].module);
-  const target = entryOf(module, 'targetOf', VERBS['update-branch-result'].module)({ state: flags.state ?? null, result: flags.result ?? null });
-  const expected = path.join(path.dirname(target), module.DRAFT_FILE);
-  const fileOf = given => anchoredFile({
-    given: given['patch-file'],
-    expected,
-    noun: 'the draft file',
-    beside: 'beside the result it becomes',
-    Usage: UsageError,
-  });
-  const input = await readInput(flags, 'the update-branch draft', { fileOf, place: expected });
-  const write = entryOf(module, 'updateBranchResult', VERBS['update-branch-result'].module);
-  const result = write({ state: flags.state ?? null, result: flags.result ?? null, checks: flags.checks ?? null, draft: input.document });
-  if (!result.ok) {
-    for (const reason of result.errors || []) process.stderr.write(`${reason.message ?? reason}\n`);
-    return EXIT.REJECTED;
-  }
-  consume(input);
-  report({ file: result.file, result: result.document });
-  return EXIT.OK;
 }
 
 /**
@@ -1259,93 +1147,6 @@ function reportWrite(result, input, rules) {
   for (const reason of result.errors || []) process.stderr.write(`${reason.message ?? reason}\n`);
   refuseRules(rules, (result.errors || [])[0]?.code ?? null);
   return EXIT.REJECTED;
-}
-
-/**
- * Write the gate request file and regenerate the gate index.
- *
- * Reported like `write-state` — the files written, one per line, and the
- * refusal message on stderr with the code as its first token — because a caller
- * that has learned one of these two verbs has learned both. It reports the
- * state file among them: the pending marker is written inside this verb, not by
- * a second call, because the run is pending from the moment the request file
- * lands and a second shell call against a pending run is denied.
- */
-async function runGateRequest(flags) {
-  if (!flags.state) throw new UsageError('gate-request needs --state');
-  if (flags.reask !== undefined && flags.node === undefined) {
-    throw new UsageError('gate-request takes --reask only with --node: it builds the request a revise without its note is asked again with');
-  }
-  const input = flags.node === undefined ? await readInput(flags, 'the request document') : await builtRequest(flags);
-  if (input === null) return EXIT.REJECTED;
-  // A gate its guard skips is refused before anything else, in every edition:
-  // the skip is the write a run makes there, never a suspension. Nothing is
-  // written and the request file is kept.
-  const briefing = await loadModule(VERBS['gate-brief'].module);
-  const skipped = entryOf(briefing, 'requestGuardRefusal', VERBS['gate-brief'].module)({
-    state: flags.state,
-    node: input.document !== null && typeof input.document === 'object' ? input.document.node : undefined,
-  });
-  if (skipped) {
-    for (const reason of skipped.errors) process.stderr.write(`${reason.message}\n`);
-    return EXIT.REJECTED;
-  }
-  // A key a document sent under the question tool's own spelling is read as
-  // the key a request carries, with a note: no retry for a spelling.
-  const keyed = entryOf(briefing, 'withRequestKeys', VERBS['gate-brief'].module)({ request: input.document });
-  input.document = keyed.request;
-  for (const note of keyed.notes) process.stderr.write(`note: ${note}\n`);
-  // Every option says what choosing it does, from the frozen definition: a
-  // request built here carries that already, one sent as a document need not.
-  input.document = entryOf(briefing, 'withOptionEffects', VERBS['gate-brief'].module)({ state: flags.state, request: input.document });
-  // An edition without the gate module cannot suspend a run at all. That is
-  // answered by name rather than as the internal failure a missing import
-  // otherwise is, because a driven run reaching it has one right response and
-  // workers left to infer it chose differently: stop, never ask in session and
-  // never take a default. Nothing is written and the patch file is kept.
-  if (!moduleAvailable(VERBS['gate-request'].module)) {
-    process.stderr.write(`${GATE_REQUEST_UNAVAILABLE}\n`);
-    return EXIT.REJECTED;
-  }
-  const module = await loadModule(VERBS['gate-request'].module);
-  const write = entryOf(module, 'gateRequest', VERBS['gate-request'].module);
-  const result = write({ state: flags.state, request: input.document });
-  for (const written of result.changed || []) process.stdout.write(`${written}\n`);
-  if (result.ok) {
-    consume(input);
-    return EXIT.OK;
-  }
-  for (const reason of result.errors || []) process.stderr.write(`${reason.message ?? reason}\n`);
-  return EXIT.REJECTED;
-}
-
-/**
- * `gate-request --node`: the request `gate-brief --request` prints, built in
- * this process with the same render, warnings and panel, as `{document, file}`
- * — the document as a parse of the printed JSON yields it, so the gate module
- * writes the bytes the two-call form writes. `file` is the patch file when it
- * holds the node's question set, deleted once the request lands, as the
- * two-call form's patch file is. A refusal of the brief is reported as
- * `gate-brief` reports it and returns null: nothing is written, the set kept.
- */
-async function builtRequest(flags) {
-  let questions;
-  let file = null;
-  if (flags['patch-file'] !== undefined) {
-    if (flags.reask !== undefined) {
-      throw new UsageError('gate-request takes --reask or --patch-file, not both: --reask asks a gate again for the note its revise lacked, and a question set asked again in a new attempt takes --patch-file alone');
-    }
-    file = patchFileOf(flags);
-    questions = parseDocument(readFileText(file, 'the question set', UsageError), 'the question set in the patch file');
-  }
-  const module = await loadModule(VERBS['gate-brief'].module);
-  const render = entryOf(module, 'gateBrief', VERBS['gate-brief'].module);
-  const result = render({ state: flags.state, node: flags.node, form: 'request', picker: 'rich', reask: flags.reask, questions });
-  if (!result.ok) for (const reason of result.errors || []) process.stderr.write(`${reason.message ?? reason}\n`);
-  for (const warning of result.warnings || []) process.stderr.write(`warning: ${warning.message ?? warning}\n`);
-  if (!result.ok) return null;
-  if (result.panel) await publishPanel(flags.state, result.panel);
-  return { document: JSON.parse(JSON.stringify(result.request)), file };
 }
 
 /** The one name a patch file may carry: beside the state file it patches. */
@@ -1445,7 +1246,7 @@ function consume(input) {
 }
 
 /**
- * End the run, and under a dispatch driver only once its close-out is on disk.
+ * End the run.
  *
  * Reported unlike the other two state verbs, because what a caller needs from
  * it is not a list of files but one line to print: the marker is the **last**
@@ -1455,7 +1256,7 @@ function consume(input) {
  * on disk, then one `missing-companion:` line per owed HTML companion not on
  * disk, then a stopped run's notice — go above the marker, never below it.
  * A warning goes to stderr, opening with `warning:`, and moves no exit code.
- * A top-level run's successful close under a terminal driver points at the
+ * A top-level run's successful close points at the
  * wrap-up on stderr, and the run's standard candidate lines follow that
  * pointer there, so stdout stays the marker.
  */
@@ -1463,7 +1264,7 @@ async function runRunComplete(flags) {
   if (!flags.state) throw new UsageError('run-complete needs --state');
   const module = await loadModule(VERBS['run-complete'].module);
   const judge = entryOf(module, 'runComplete', VERBS['run-complete'].module);
-  const result = judge({ state: flags.state, outbox: flags.outbox, dispatch_id: flags['dispatch-id'] });
+  const result = judge({ state: flags.state });
   if (!result.ok) {
     for (const reason of result.errors || []) process.stderr.write(`${reason.message ?? reason}\n`);
     // A failed run's `run-failed` is its ending, echoed as it is, so there is
@@ -1557,7 +1358,7 @@ async function runGateBrief(flags) {
   const forms = GATE_BRIEF_FORMS.filter(form => flags[form] === true);
   if (forms.length > 1) {
     throw new UsageError(`gate-brief takes one form at most, not ${forms.map(form => `--${form}`).join(' and ')}: `
-      + '--json is the in-session picker, --oneline the driven summary, --checkpoint the structured checkpoint, --request the driven gate request');
+      + '--json is the in-session picker, --oneline the one-line summary, --checkpoint the structured checkpoint, --request the gate request');
   }
   const form = forms[0] ?? 'plain';
   if ((flags.note !== undefined && form !== 'ask') || (flags.details === true && form !== 'ask' && form !== 'plain')) {
@@ -1568,7 +1369,7 @@ async function runGateBrief(flags) {
     throw new UsageError('gate-brief --ask takes --note or --details, not both: --note asks a chosen revise\'s note, --details writes out the full brief');
   }
   // The profile shapes the in-session picker and nothing else: every other
-  // form is read by a driver or a cockpit, which has no picker of this kind.
+  // form is read by a panel or a file, which has no picker of this kind.
   // `--json` is the picker as data and `--ask` the call a tool of that profile
   // takes; a question set has one form, whatever the tool.
   if (flags.picker !== undefined && form !== 'json' && (form !== 'ask' || flags['patch-file'] !== undefined)) {
@@ -1580,9 +1381,9 @@ async function runGateBrief(flags) {
   if (!PICKERS.includes(picker)) {
     throw new UsageError(`gate-brief --picker takes ${PICKERS.join(' or ')}, not "${picker}"`);
   }
-  // A re-ask is a driven request asked again, so it shapes that form alone.
+  // A re-ask is a request asked again, so it shapes that form alone.
   if (flags.reask !== undefined && form !== 'request') {
-    throw new UsageError('gate-brief takes --reask only with --request: it opens a driven request asked again');
+    throw new UsageError('gate-brief takes --reask only with --request: it opens a request asked again');
   }
   // A question set is carried to a driver, never to an in-session picker, so
   // it renders as the checkpoint or the request and nothing else. The file is
@@ -1611,8 +1412,8 @@ async function runGateBrief(flags) {
   // A refusal's code comes first on stderr, and a drift warning is kept after
   // it: a drifted run that also lacks a summary must still say it drifted.
   if (!result.ok) for (const reason of result.errors || []) process.stderr.write(`${reason.message ?? reason}\n`);
-  // Only the plain text is read by the asking session; the driven forms are
-  // closed documents a driver or a panel reads, so they point at nothing.
+  // Only the plain text is read by the asking session; the other forms are
+  // closed documents a panel reads, so they point at nothing.
   if (!result.ok && (form === 'plain' || form === 'ask')) refuseRules('gateBrief');
   for (const warning of result.warnings || []) process.stderr.write(`warning: ${warning.message ?? warning}\n`);
   if (result.ok && result.panel) await publishPanel(flags.state, result.panel);
@@ -1777,7 +1578,7 @@ async function runAreaBrief(flags) {
     return result.ok ? EXIT.OK : EXIT.REJECTED;
   }
   if (set && flags.json === true) {
-    throw new UsageError('area-brief takes --json or --patch-file, not both: --json is the in-session picker, --patch-file the driven question set');
+    throw new UsageError('area-brief takes --json or --patch-file, not both: --json is the in-session picker, --patch-file the question set');
   }
   if (flags.ask === true && (set || flags.json === true)) {
     throw new UsageError('area-brief takes --ask alone, without --json or --patch-file: --ask prints the question tool\'s call for one area');
@@ -2017,34 +1818,9 @@ async function runResumeCheck(flags) {
   const check = entryOf(module, 'resumeCheck', VERBS['resume-check'].module);
   const { warnings = [], ...result } = check({ state: flags.state });
   report(result);
-  if (result.ok && result.gate) await printResumeSection(module);
   for (const warning of warnings) process.stderr.write(`warning: ${warning}\n`);
   if (result.ok) await openAfter(flags);
   return result.ok ? EXIT.OK : EXIT.REJECTED;
-}
-
-/**
- * The section a resume of a waiting gate reads, printed after the JSON and a blank
- * line with the reference print's own heading. A section that cannot be printed
- * leaves the JSON as it is, one `warning:` line on stderr naming the call that
- * prints it, and the exit code unchanged.
- */
-async function printResumeSection(module) {
-  const shellPath = file => (/\s/.test(file) ? `'${file.replace(/'/g, "'\\''")}'` : file);
-  const at = 'references/gates.md § Driver-suspended mode — resume';
-  try {
-    const print = entryOf(await loadModule(VERBS.reference.module), 'reference', VERBS.reference.module);
-    const printed = print({ ats: [at], pluginRoot: PLUGIN_ROOT });
-    if (printed.ok) {
-      process.stdout.write(`\n${printed.text}`);
-      return;
-    }
-    const first = (printed.errors || [])[0];
-    const code = first?.code ?? 'reference-unreadable';
-    process.stderr.write(`warning: ${code}: the resuming section could not be printed; print it with node ${shellPath(fileURLToPath(import.meta.url))} reference --at="${at}"\n`);
-  } catch (err) {
-    process.stderr.write(`warning: reference-unreadable: the resuming section could not be printed; print it with node ${shellPath(fileURLToPath(import.meta.url))} reference --at="${at}" (${err.message})\n`);
-  }
 }
 
 /**
@@ -2080,7 +1856,6 @@ async function runSubrunHandoff(flags) {
   }
   const module = await loadModule(VERBS['subrun-handoff'].module);
   const state = await loadModule(VERBS['write-state'].module);
-  if (refusedForEditions(state, flags)) return EXIT.REJECTED;
   const handoff = entryOf(module, 'subrunHandoff', VERBS['subrun-handoff'].module);
   const result = handoff({ state: flags.state, node: flags.node, at: at === null ? null : at[0] });
   for (const { target, result: written } of result.writes) {
@@ -2374,10 +2149,8 @@ const RUNNERS = {
   'wave-start': runWaveStart,
   'group-done': runGroupDone,
   'write-state': runWriteState,
-  'gate-request': runGateRequest,
   'gate-revise': runGateRevise,
   'move-base': runMoveBase,
-  'update-branch-result': runUpdateBranchResult,
   'run-complete': runRunComplete,
   'prior-context': runPriorContext,
   'run-context': runRunContext,

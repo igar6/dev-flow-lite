@@ -4,8 +4,8 @@
  * node asks.
  *
  * Why this module exists. Convergence used to read the brainstorm's markdown
- * and compose each area's question itself, so the terminal picker and a
- * cockpit's question set were two model-written texts that could disagree with
+ * and compose each area's question itself, so the terminal picker and the
+ * written question set were two model-written texts that could disagree with
  * each other and with the document. The brainstormer now writes the areas as
  * data (`decision-areas.json`), and every question is rendered from that data
  * here, the same way for every surface. Every content string a user sees comes
@@ -676,7 +676,7 @@ export function areaPicker(area, areas, profile = 'rich', added = null) {
 
 /**
  * The area's full write-up — what More details, or a typed "details", shows
- * and what a driven question carries as `details`. Markdown, blocks apart by a blank line, never
+ * and what a question set's entry carries as `details`. Markdown, blocks apart by a blank line, never
  * clipped: the area, its question, why and dependencies; each alternative in
  * rank order with its description, pros and cons; then the recommendation, and
  * last the area's sketches and gallery as a block of their own when `added`
@@ -702,7 +702,7 @@ export function areaDetails(area, areas, added = null) {
 }
 
 /**
- * The area as one entry of a driven question set: every alternative (no cap,
+ * The area as one entry of a question set: every alternative (no cap,
  * no More details), the recommended first and marked, with the descriptions
  * the `rich` profile shows. No `default` — the set check fills it from the
  * recommendation — and no `triage`, which the verb adds from the policy. With

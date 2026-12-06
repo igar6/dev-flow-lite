@@ -1,5 +1,5 @@
 ---
-name: maister:standards-update
+name: dev-flow-lite:standards-update
 description: Update or create project standards, or record project knowledge (a decision, a fact about the system) in a project document, from conversation context, an explicit description, or the standard candidates a finished workflow run handed over, or bring the plugin's changed built-in standards to a project set up on an earlier version
 argument-hint: "[standard, convention or project fact] [--from=PATH] [--built-in] [--refresh-index]"
 ---
@@ -13,12 +13,12 @@ Every write goes through the `docs-operator` subagent, which preloads docs-manag
 ## Usage
 
 ```bash
-/maister:standards-update                                    # Detect from conversation (a run's close included), else offer the latest run's candidates
-/maister:standards-update "always use React.memo for lists"  # From description
-/maister:standards-update --from=/path/to/other-project      # Sync from another project
-/maister:standards-update "split standards/backend/storage.md" # Split a file past its size guidance
-/maister:standards-update --built-in                         # Review the built-in rules changed since setup
-/maister:standards-update --refresh-index                    # Bring INDEX.md back in shape
+/dev-flow-lite:standards-update                                    # Detect from conversation (a run's close included), else offer the latest run's candidates
+/dev-flow-lite:standards-update "always use React.memo for lists"  # From description
+/dev-flow-lite:standards-update --from=/path/to/other-project      # Sync from another project
+/dev-flow-lite:standards-update "split standards/backend/storage.md" # Split a file past its size guidance
+/dev-flow-lite:standards-update --built-in                         # Review the built-in rules changed since setup
+/dev-flow-lite:standards-update --refresh-index                    # Bring INDEX.md back in shape
 ```
 
 ---
@@ -27,9 +27,9 @@ Every write goes through the `docs-operator` subagent, which preloads docs-manag
 
 For a project whose INDEX.md has grown long, been hand-edited or been merged badly — one command, run once, by the operator or for them.
 
-1. Invoke `docs-operator` via Task tool (subagent_type: `maister:docs-operator`, model and effort from `node ${CLAUDE_PLUGIN_ROOT}/skills/workflow-engine/scripts/workflow.mjs dispatch-model --agent=maister:docs-operator --host=claude`, run just before — `../workflow-engine/references/verbs.md` § *Model and effort on every agent call*, for every `docs-operator` call here):
+1. Invoke `docs-operator` via Task tool (subagent_type: `dev-flow-lite:docs-operator`, model and effort from `node ${CLAUDE_PLUGIN_ROOT}/skills/workflow-engine/scripts/workflow.mjs dispatch-model --agent=dev-flow-lite:docs-operator --host=claude`, run just before — `../workflow-engine/references/verbs.md` § *Model and effort on every agent call*, for every `docs-operator` call here):
    > "Refresh INDEX.md with reshape. Check: [check path]. Rewrite every entry the check warns on and every structural failure, keep the entries that already follow the rules, bring the layout to the template, and return the check's result."
-2. Show what changed — entries rewritten, added and removed — and the check's result: no failures, and any warnings left. A `standards-file-over-guide` warning names a file to split: offer `/maister:standards-update "split <path>"` for each, and never split one here.
+2. Show what changed — entries rewritten, added and removed — and the check's result: no failures, and any warnings left. A `standards-file-over-guide` warning names a file to split: offer `/dev-flow-lite:standards-update "split <path>"` for each, and never split one here.
 
 No document other than INDEX.md is touched in this mode.
 
@@ -69,7 +69,7 @@ For each selected standard:
 
 ### SYNC STEP 4: Refresh INDEX.md
 
-Invoke `docs-operator` subagent via Task tool (subagent_type: `maister:docs-operator`, model and effort from `node ${CLAUDE_PLUGIN_ROOT}/skills/workflow-engine/scripts/workflow.mjs dispatch-model --agent=maister:docs-operator --host=claude`, run just before):
+Invoke `docs-operator` subagent via Task tool (subagent_type: `dev-flow-lite:docs-operator`, model and effort from `node ${CLAUDE_PLUGIN_ROOT}/skills/workflow-engine/scripts/workflow.mjs dispatch-model --agent=dev-flow-lite:docs-operator --host=claude`, run just before):
 > "Refresh INDEX.md. Changed: [the added and updated standards paths]. Check: [check path]. Verify CLAUDE.md integration."
 
 Wait for docs-operator to complete, then immediately proceed to SYNC STEP 5.
@@ -82,9 +82,9 @@ Display: standards added, standards updated, standards skipped, and total count.
 
 ## Mode: Built-in Standards (`--built-in`)
 
-For a project set up on an earlier plugin version: bring its built-in rules up to date with the ones the plugin ships now — each rule the plugin has since rewritten, merged, moved, removed or added. The map of what became of each rule is data the resolver reads; this mode never restates it. It bypasses Phases 1-3 and uses the flow below. It runs from `/maister:init`'s update path, which hands over the groups it resolved, or typed alone.
+For a project set up on an earlier plugin version: bring its built-in rules up to date with the ones the plugin ships now — each rule the plugin has since rewritten, merged, moved, removed or added. The map of what became of each rule is data the resolver reads; this mode never restates it. It bypasses Phases 1-3 and uses the flow below. It runs from `/dev-flow-lite:init`'s update path, which hands over the groups it resolved, or typed alone.
 
-Prerequisites are those of § Prerequisites. Every `docs-operator` call here takes the model and effort from `node ${CLAUDE_PLUGIN_ROOT}/skills/workflow-engine/scripts/workflow.mjs dispatch-model --agent=maister:docs-operator --host=claude`, run just before. Phase 1 Step 4 is not asked: the map fixes each rule's place.
+Prerequisites are those of § Prerequisites. Every `docs-operator` call here takes the model and effort from `node ${CLAUDE_PLUGIN_ROOT}/skills/workflow-engine/scripts/workflow.mjs dispatch-model --agent=dev-flow-lite:docs-operator --host=claude`, run just before. Phase 1 Step 4 is not asked: the map fixes each rule's place.
 
 ### BUILT-IN STEP 1: Run the verb
 
@@ -153,7 +153,7 @@ A page is one form of up to four properties, each `"type": "string"` — the que
 - Already current: the held count, and the project's own rules left alone.
 - Groups added, when any add was applied.
 - For each id in `groups.not_recommended_held`, one line: "\<title\> is held although the profile no longer calls for it; its rules were updated like the others".
-- When `groups.adding_from` is `"profile"`, one line: "A group only the code shows — such as `cli` for a command entry point — is not offered when this mode runs alone; `/maister:init`'s update path offers it".
+- When `groups.adding_from` is `"profile"`, one line: "A group only the code shows — such as `cli` for a command entry point — is not offered when this mode runs alone; `/dev-flow-lite:init`'s update path offers it".
 - The refresh's changes, the check's result, and any failure `docs-operator` reported.
 - "Nothing is recorded: a rule kept is offered again next time."
 
@@ -221,7 +221,7 @@ No user prompt needed — just inform: "Updating existing standard: [name]" or "
 
 1. Inform user of target path
 2. Take the practices, examples and do's/don'ts from the argument and the conversation. Ask only for what they leave out — free text, what is already known stated in the question
-3. A rule the plugin ships changed since setup reaches the project through `/maister:standards-update --built-in`, never by copying the bundled docs here.
+3. A rule the plugin ships changed since setup reaches the project through `/dev-flow-lite:standards-update --built-in`, never by copying the bundled docs here.
 
 ---
 
@@ -231,7 +231,7 @@ No user prompt needed — just inform: "Updating existing standard: [name]" or "
 >
 > Wording, for a standard or a project document alike: the rule first, then the reason, then its scope; no exact counts, line numbers or identifiers that will go stale (*How one is written* in the standard candidates reference). A rule extending an existing one is merged into it, not added beside it.
 
-**Invoke `docs-operator` subagent** via Task tool (subagent_type: `maister:docs-operator`, model and effort from `node ${CLAUDE_PLUGIN_ROOT}/skills/workflow-engine/scripts/workflow.mjs dispatch-model --agent=maister:docs-operator --host=claude`, run just before) with context:
+**Invoke `docs-operator` subagent** via Task tool (subagent_type: `dev-flow-lite:docs-operator`, model and effort from `node ${CLAUDE_PLUGIN_ROOT}/skills/workflow-engine/scripts/workflow.mjs dispatch-model --agent=dev-flow-lite:docs-operator --host=claude`, run just before) with context:
 
 For **updates**:
 > "Update documentation file: standards/[category]/[name].md. Current content: [content]. Add/change: [new conventions]. Integrate new practices, maintain markdown formatting, organize logically, preserve existing unless conflicts. Then refresh INDEX.md with this path as changed. Check: [check path]. Report the file's size and rule count against its guidance."
@@ -247,7 +247,7 @@ Wait for docs-operator to complete, then immediately proceed to Phase 5.
 
 ## PHASE 5: Summarize
 
-Display a summary: what was updated/created, practices added, and next steps (review, commit, share with team). If docs-operator reported a failure, say so. When the file is past its size guidance, say so and suggest `/maister:standards-update "split <path>"` — a warning, never a refusal.
+Display a summary: what was updated/created, practices added, and next steps (review, commit, share with team). If docs-operator reported a failure, say so. When the file is past its size guidance, say so and suggest `/dev-flow-lite:standards-update "split <path>"` — a warning, never a refusal.
 
 ---
 
@@ -277,6 +277,6 @@ For a file past its size guidance, on request — the argument, the conversation
 
 ## Prerequisites
 
-If `.maister/docs/` doesn't exist, ask once — "Set up Maister first? (runs the setup, then this)": "Set it up (Recommended)" runs `maister:init` with the Skill tool, then continues here; any other answer stops. This is the one rule for every mode.
+If `.maister/docs/` doesn't exist, ask once — "Set up dev-flow-lite first? (runs the setup, then this)": "Set it up (Recommended)" runs `dev-flow-lite:init` with the Skill tool, then continues here; any other answer stops. This is the one rule for every mode.
 
 docs-operator asks nothing: a choice it returns under `decisions_needed` is asked here, in the same form, and the operation is called again with the answer.

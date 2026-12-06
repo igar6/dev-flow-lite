@@ -6,9 +6,7 @@ Every verb's row and every verb's refusals are in `references/verbs.md` § *The 
 
 **Every state change goes through `write-state`. Never edit `orchestrator-state.yml` with an
 editor tool** — not to fix a stray line, not to record one small field, not when a write has
-just been refused. The one exception is answering a pending gate, which records the decision
-with editor tools and hands the file straight back to the writer for re-validation
-(`references/gates.md` § *Driver-suspended mode — resume*). The writer emits at a fixed
+just been refused. The writer emits at a fixed
 canonical indent, writes the whole file once per invocation, and self-checks the candidate
 before it publishes anything.
 
@@ -19,23 +17,16 @@ The patch vocabulary is closed, and it is exactly the set of state blocks a run 
 able to write:
 
 - `orchestrator` and `task` — the two required core blocks. Scalars replace, and so does
-  `orchestrator.driver`, which is one contract-shaped value written whole — a dispatched run's
-  is `{kind: cockpit, cwd, dispatch_id}`, the dispatch it runs, which the writer keeps; the engine
-  reads the id only to know the run is dispatched (engine skill, *A dispatched run is told by its
-  `dispatch_id`*), and a legacy `{kind: dispatch, …}` reads as a dispatched run with or without
-  one. `cwd` is absolute and records the directory the run
-  was started in, which a driver needs to start a session there again; nothing reads it to find
-  the run. A run is located by its state file, and its checkout is the folder holding the
-  `.maister/` it sits in — `<checkout>/.maister/tasks/<type>/<date-name>`,
-  `<checkout>/.maister/umbrella/runs/<run-id>` for the run that drives a chain, or
-  `<run-id>/runs/<child>` under it for a chain's own run — so a run moved to another machine is
-  found where it now is, and every read of the project's `config.yml` takes that one checkout;
+  `orchestrator.driver`, which is one contract-shaped value written whole — `{kind: terminal}`.
+  A run is located by its state file, and its checkout is the folder holding the
+  `.maister/` it sits in — `<checkout>/.maister/tasks/<type>/<date-name>` — so a run moved to
+  another machine is found where it now is, and every read of the project's `config.yml` takes that one checkout;
   `resume-check` prints it as `root`. A
   folder named `<run>.moved-<digits>` (the copy a machine kept after the run moved) or
   `<run>.failed-<digits>` (a rolled-back copy) is not a run: no listing names it and
   `resume-check` refuses it. The four **open
   maps** under `orchestrator:` — `options`, `task_ids`, `auto_fix_attempts`, `skipped_phases`
-  — merge key by key instead: a write recording `user_docs_enabled` leaves an `html_output` an
+  — merge key by key instead: a write recording `browser_tests_enabled` leaves an `html_output` an
   earlier node set alone. `task.status` is the writer's at the freeze, which records
   `in_progress` — as does the first write that moves a node off `pending`, for a state frozen
   without one — when the status is absent or `pending`; a status already set otherwise, or one
@@ -46,15 +37,15 @@ able to write:
   and drops, with a `note:` line on stderr, any value a patch carries for them.
 - `context` — written into the run's context block, whose name the
   writer derives from `workflow.name`: `<name>_context`, the name's dashes written as
-  underscores, so `acme-review` writes `acme_review_context`. Two built-ins keep older blocks:
-  `development` writes `task_context` and `product-design` writes `design_context`. A workflow
+  underscores, so `acme-review` writes `acme_review_context`. The built-in
+  `development` keeps an older block, `task_context`. A workflow
   named `project` or `verification` would derive one of the shared blocks below, so its context
   writes are refused with `state-context-block-unknown`. The keys under `context` are the
-  block's own keys: a step that records `design_context.midway_options` sends
+  block's own keys: a step that records `task_context.midway_options` sends
   `{"context": {"midway_options": …}}`, never the block's name inside `context`.
   `node_summaries` is its own top-level block, keyed by node id.
   A built-in workflow's block holds a few keys that every reader takes in one shape:
-  `research_reference`, `work_reference` and `architecture_reference` are each a mapping naming
+  `work_reference` and `architecture_reference` are each a mapping naming
   its source under `path`, `design_reference` is a mapping, and `architecture_decision` is one
   string. Null clears one; the block's other keys are free-form, and a project workflow's own
   block is not held.
@@ -70,15 +61,9 @@ able to write:
   earlier `by: operator` item it leaves out, unless it carries the same `question_id`, question
   and `attempt` (none is the first) — a question asked again replaces its own answer. That holds
   across a revise, so a node that re-runs records only what it settled this time; a question set
-  a driver asks again in the node's new attempt keeps the earlier attempt's answers as history
-  (`references/in-node-questions.md` § *In-node questions*); within one attempt, a later round's answer to the same question is the one in effect and the earlier round's stays as history. **Under a `cockpit` or `dispatch`
-  driver, a person answers only through a recorded answer**: an operator-shaped item the node
-  sends with no name, `via` or `actor` is recorded `by: run`, unless the writer folded it from an
-  answer block, already holds it as an answer, or it carries `on_behalf_of`. An answer given in a
-  dispatched run's session is stamped `via: dispatch` on either driver form, one under a cockpit
-  driving its run directly `via: cockpit`. An answer's `actor` is `{kind, id}`, recorded as sent;
-  its `kind` is the actor's role — `person`, or `coordinator` for the cockpit's coordinator
-  answering on a person's behalf (`references/gates.md` § *Provenance*).
+  asked again in the node's new attempt keeps the earlier attempt's answers as history
+  (`references/in-node-questions.md` § *In-node questions*); within one attempt, a later round's answer to the same question is the one in effect and the earlier round's stays as history. An answer's `actor` is `{kind, id}`, recorded as sent;
+  its `kind` is the actor's role — `person` (`references/gates.md` § *Provenance*).
 - `project_context`, `related_tasks`, `verification_context`, `external_research` — the four
   optional top-level blocks, each a **top-level sibling** of `orchestrator:` and of the context
   block. A mapping is merged key by key; `related_tasks` is a list and is replaced whole, so a
@@ -102,8 +87,8 @@ changes nothing, and one that differs in a node or in any scalar beside `workflo
 `graph_hash` among them — is refused with `state-workflow-frozen`. Nothing is carried
 forward into the block and nothing is dropped from it.
 
-**The writer judges a gate's triage itself**, on the write that records its answer and on the
-re-validation of a driven answer (`references/gates.md` § *Driver-suspended mode — resume*). These `warning:` lines on stderr are
+**The writer judges a gate's triage itself**, on the write that records its answer and on a
+re-validation write. These `warning:` lines on stderr are
 never refusals — the write lands and the exit code does not move:
 - **`policy-hash-mismatch:<gate>`** — the policy loaded now would classify the gate, but its hash
   is not the run's `policy_hash`, or the run recorded none. Nothing is classified; relay it. A
@@ -113,8 +98,6 @@ never refusals — the write lands and the exit code does not move:
   continue approves the held choices.
 - **`autonomy-ceiling-parent-unread:<run>`** — a child run's freeze could not read its parent's
   state, so it copied no autonomy ceiling from it. Relay it.
-- **`driver-features-parent-unread:<run>`** — the same, for the driver's features: in-node
-  questions take their defaults. Relay it.
 - **`skip-guard-skipped:<gate>`** — the write recorded `skipped` on a gate the skip-guard rule
   asks whatever its guard reads (grammar § 7). The status was written as sent: ask the gate and
   record its answer.
@@ -146,7 +129,7 @@ reads from a report's table (`references/node-summaries.md` § *The standards a 
 the triage the writer put on a person's answer, sent back with it, is dropped silently and put
 back. An artifact `role` outside `primary`, `review`, `evidence` and `log` is dropped with its
 note, and the artifact is listed with no role. Two more are corrected rather than dropped, each
-with its note: a `headline` that spans lines or runs past 220 characters is folded onto one line
+with its note: a `headline` that spans lines or runs past 120 characters is folded onto one line
 and cut at the last sentence that fits, and the run's own context block sent as a top-level key
 (`task_context` in a development run) is written as `context`. A third is the same block named
 again inside `context`, as a map: its keys are written as the block's own, since `context`
@@ -210,9 +193,7 @@ value of `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH` when it is a whole number, else 
 4. `mode` is `nested` at a depth of 2 or more and `inline` below it, and `source` says where the
 depth came from. On `copilot` the mode is always `inline`, with a one-line `reason`: Copilot runs
 every subagent level under a session of its own, so the runners keep their loops in the main
-session there, and `runner-step` reads a run frozen `nested` on Copilot as `inline` too. A
-`cockpit` or `dispatch` driver follows the same rule, with a `source` naming
-the SDK release nesting was checked under. A run that records none reads as `inline`. The mode shows on the status line while the review step
+session there, and `runner-step` reads a run frozen `nested` on Copilot as `inline` too. A run that records none reads as `inline`. The mode shows on the status line while the review step
 runs, and on that step's dashboard card. A value a patch sends is ignored with a `note:` line, a
 sub-run's freeze records its own, and no later write widens it. After the freeze a run recorded
 `nested` may narrow to `inline`, once its verification runner finds it cannot dispatch
@@ -221,18 +202,14 @@ recorded map with the mode and the reason replaced, the depth and the source kep
 value is ignored with the same note.
 
 **Who writes a run's state.** Only two kinds of caller run the verbs that change a run's files
-(`write-state`, `runner-result`, `findings-merge`, `wave-start` and `group-done` among them): the session that drives the run, and — where the run records
+(`write-state`, `runner-result`, `findings-merge`, `wave-start` and `group-done` among them): the session that runs it, and — where the run records
 `mode: nested` — the runner subagents that session dispatched. Every other agent only reads the
 run. Which session a call comes from is a field of the hook payload, named differently by each
 CLI. On Claude Code it is `session_id`, and a subagent's calls carry its main session's
 `session_id` at every depth. On Copilot CLI it is camelCase `sessionId`: in the main session it
 is the session's id, and in a subagent it is that subagent's own id, so every subagent level
 carries one of its own — and no Copilot subagent runs a state-writing verb, because no Copilot run
-nests. A host-side guard that binds a run to its driver's session
-(`orchestrator.driver.session.id`) can therefore hold any state-writing call aimed at that run
-whose payload session id — `session_id` on Claude Code, `sessionId` on Copilot CLI — differs from
-it. The guard reads the id from the hook payload, never from the tool call's arguments or the
-state file, which any caller can copy.
+nests.
 
 **It records `orchestrator.classes_questions: true` when the policy classes in-node questions**
 for this workflow, and nothing otherwise. The key is the writer's too, dropped with a `note:`
@@ -245,14 +222,13 @@ says how much the classing write may settle, least at `approve`, where a person 
 choice; it says nothing to a step's own sort, which is the same at each
 (`references/in-node-questions.md`, *A fact is what no answer would change*). A child
 run's freeze records the narrower of its parent's effective ceiling and its own
-(`references/sub-runs.md` § *Walk two — a cockpit or dispatch driver, freeze, print, end the turn*). After the freeze it may narrow, never widen: a later write naming a wider level,
+(`references/sub-runs.md` § *The hand-off verb*). After the freeze it may narrow, never widen: a later write naming a wider level,
 or removing a recorded one, is dropped with a `note:` line, and the rest of the patch lands.
 
 **It creates the run directory**, at the path `--state` names, under the rule engine Step 4
 gives, and derives the project root from that depth. Do not make it yourself: the freeze creates
 it, with the state file inside. A top-level run whose folder is not
-`.maister/tasks/<type>/<name>/` or an umbrella run's `.maister/umbrella/runs/<id>/` (a chain's own
-run in its `runs/<child>/`) is refused `state-run-folder-misplaced`. **It records
+`.maister/tasks/<type>/<name>/` is refused `state-run-folder-misplaced`. **It records
 `orchestrator.task_path`**, the run's folder relative to the project root, from where the state
 file is; a value the freeze patch sends is dropped with a `note:` line, and a later write of the
 key lands as sent. A child run's directory is the one `subrun-path` prints
@@ -264,13 +240,13 @@ finds its folder there. A deeper folder, a directory artifact included, is its w
 names as `tracker_key`, when that input has one and the patch sends no key.
 
 **It records `orchestrator.options.html_output` and `orchestrator.options.mockup_format`** from
-the top-level keys of `.maister/config.yml`, each only when the patch sends none, so a driver that
-sends one keeps it. With no file or no key it records `true` and `html`. A `mockup_format` other
+the top-level keys of `.maister/config.yml`, each only when the patch sends none, so one the patch
+sends is kept. With no file or no key it records `true` and `html`. A `mockup_format` other
 than `html` or `ascii` is recorded `html`, with one `warning: mockup-format-replaced:<value>` to
 relay.
 
-**A graph with a `dir:` node is a chain**, and its freeze under an absent or `terminal` driver is
-refused `state-freeze-chain-only`.
+**A freeze that records a driver other than `terminal` is refused** `state-freeze-driver`, before
+anything is written.
 
 **It records the project profile**, the `project:` key of `.maister/config.yml`, as
 `orchestrator.options.project`, which `review-brief` hands to the reviewers; a bad value is a
@@ -297,9 +273,7 @@ spelling `in_progress`, and a node the frozen graph does not carry is refused wi
 
 **An outcome that comes from
 elsewhere is mapped, never judged**: a `workflow:` node's is its child's `task.status`
-adopted by `subrun-handoff` (`references/sub-runs.md` § *The hand-off verb*), and a dispatched
-node's (`dir:`) its close-out grade, the held `partial` question included
-(`references/in-node-questions.md` § *A dispatch closed out partial*).
+adopted by `subrun-handoff` (`references/sub-runs.md` § *The hand-off verb*).
 
 **A node's values are held to the outputs it declares.** Each declared type has one form:
 - `bool`: `true` or `false`;
@@ -411,8 +385,6 @@ else that moment moves, and never the node's status, which only the node's own e
 | The write | Why it cannot join anything |
 |---|---|
 | the freeze | it precedes node 1, and is already the merged write engine Step 4 lists |
-| `gate-request` | one invocation, three writes, in the order `references/gates.md` § *Driver-suspended mode — the write order* fixes — a run is pending from the moment its request file lands, so a second shell call against it cannot run |
-| the re-validation write on gate resume (patch `{}`) | the shell becomes reachable only the instant `gate_pending` goes null, which is what that write re-validates (`references/gates.md` § *Driver-suspended mode — resume*) |
 
 **A sub-run start never merges**: W1 and W3 land in the parent's state and W2 in the child's,
 and "one write per moment" is per state file. **W2 is one call and must stay one call**: a state
@@ -424,9 +396,7 @@ freeze leaves a child whose second call cannot land.
 Exit `1` means **nothing was published** — no rename happened and the file on disk is
 byte-for-byte what it was. The first token on stderr is the refusal code. The writer has
 forty-five, each with its response below; two of them, `gate-unwritable` and `gate-temp-exists`,
-come from the gate index a write regenerates, and `gate-request` raises them too. Two more are
-raised before the writer runs, `edition-collision` and `gate-request-unavailable`, and three are
-`gate-request`'s own: `gate-request-invalid`, `gate-request-exists` and `gate-request-pending`.
+come from the gate index a write regenerates.
 Exit `2` carries no code at all and has the table's last rows:
 
 | Refusal | Response |
@@ -441,13 +411,13 @@ Exit `2` carries no code at all and has the table's last rows:
 | `state-freeze-unproven` | The freeze's `workflow` block does not re-resolve to its own `graph_hash` — no hash, a source that is not found, an overlay or a profile left out or changed, or a re-spelled hash. Nothing was written. Run `resolve` again with the `--definition`, `--overlay` and `--profile` the run was started with, and freeze with its output copied through (engine Step 4). When `resolve` itself fails, or the message says the definition cannot be read from the run's directory, stop with `RUN-FAILED: state-freeze-unproven` and report the message verbatim. |
 | `state-freeze-name-mismatch` | `workflow.name` is absent, or is not the name of the definition the freeze resolves. Nothing was written. Send the `name` `resolve` printed and freeze again. Never relabel a run to borrow another workflow's context block: every reader keyed by the name would then read it as that workflow. |
 | `state-freeze-nodes-mismatch` | The freeze's nodes are not exactly the nodes `resolve` printed — one added, one left out, or one recorded under a kind its node cannot have; the message names each. Nothing was written. Send one entry per resolved node with the kind the message names, and freeze again. |
-| `state-freeze-chain-only` | The definition declares `chain_only: true`, or a node carries `dir:`, and the freeze, as it leaves the state, has no driver or a `terminal` one. Nothing was written, and no dashboard was opened. Relay the message to the operator as the run's end, with the next step — start the chain from maister cockpit — and stop: no node runs and nothing is retried. A run a chain dispatches records its driver in this same freeze; one that sent it separately sends the freeze again with the driver beside the block. |
-| `state-run-folder-misplaced` | A top-level freeze — no parent link — whose state file is not in a run folder: `.maister/tasks/<type>/<name>/`, `.maister/umbrella/runs/<id>/`, or a chain's own run at `.maister/umbrella/runs/<id>/runs/<child>/`, under the project root. Nothing was written. Every reader that lists runs looks only there, and a folder at another depth would read another folder's configuration. Freeze again at the path the message names; the freeze creates the folder. A child run is held to `state-subrun-path-mismatch` instead. |
-| `state-freeze-input-missing` | The definition requires an input the freeze records no value for. Nothing was written. Add the value the run was started with under `orchestrator.options.inputs` in the same freeze and send it again. When the invocation never carried one, ask the operator for it in a terminal run; a driven run stops with `RUN-FAILED: state-freeze-input-missing`, because an invented input is a defect. |
+| `state-freeze-driver` | The freeze records a driver whose kind is not `terminal`. Nothing was written. This copy of the plugin runs only from the terminal: relay the message and stop. |
+| `state-run-folder-misplaced` | A top-level freeze — no parent link — whose state file is not in a run folder: `.maister/tasks/<type>/<name>/` under the project root. Nothing was written. Every reader that lists runs looks only there, and a folder at another depth would read another folder's configuration. Freeze again at the path the message names; the freeze creates the folder. A child run is held to `state-subrun-path-mismatch` instead. |
+| `state-freeze-input-missing` | The definition requires an input the freeze records no value for. Nothing was written. Add the value the run was started with under `orchestrator.options.inputs` in the same freeze and send it again. When the invocation never carried one, ask the operator for it; never invent one. |
 | `state-node-status-unknown` | A node was sent with a status outside the eight (engine § *Recording an outcome*). The message lists them. Nothing was written. Map the outcome onto one of the eight and send the write again. `in_progress` belongs to the summary vocabulary, and `running` is the node status that means the same. |
 | `state-node-needs-unmet` | The write records a node `completed` while a node it needs, or a node behind that one, has not ended and is still on the path the run takes. A need the same write records `completed` or `skipped` counts as ended. Nothing was written. Run or ask each node the message names, then send the write again. A need off the path (its guard reads false) never refuses: the writer records it `skipped` in the same write and says so in a `note:` line. Never record a node `completed` or `skipped` to get past this. |
 | `state-node-regressed` | The patch sends a node that already ended — completed, failed, skipped or stopped — back to `pending`. Nothing was written. A node's record only moves forward: to run it again, re-drive it (`running`), and to redo a stretch the operator sent back, answer the gate with its revise option through `gate-revise`, which resets the stretch in one write and records why. Never rewind a node by hand to make it ready. |
-| `state-held-approval-not-askable` | The write records a continue at `held-approval` that nobody could have been asked: something besides the running closing node is still owed (and the checkpoint is not raised early before a checkpoint), or the run's `cockpit` or `dispatch` driver carried no request for it answered continue in this round (a request whose gate-index row an earlier answer already closed belongs to an earlier round). Nothing was written, and the held choices stay held. Finish what is owed and ask the checkpoint from its brief; under a driver, suspend on it with `gate-request` and fold the answer it brings. Where the driver cannot carry it, publish the close-out graded `failed`, naming each held choice, and let `run-complete` end the run `run-held-unapproved` (`references/gates.md` § *Ending a dispatched run*). Never record a continue to get past it. |
+| `state-held-approval-not-askable` | The write records a continue at `held-approval` that nobody could have been asked: something besides the running closing node is still owed (and the checkpoint is not raised early before a checkpoint). Nothing was written, and the held choices stay held. Finish what is owed and ask the checkpoint from its brief. Never record a continue to get past it. |
 | `state-answer-needs-person` | The write records an answer at a checkpoint, completes a checkpoint, sends the run back, or records a checkpoint `skipped` while it is still on the run's path, but the question tool returned no person's answer to that question — under Copilot's autopilot it reports that nobody is available; a skipped, declined, cancelled or failed question, or one never asked with the tool, is the same — so the pick is the session's own. Nothing was written and the note beside the state stays. Stop the turn and name the checkpoint or question. Under autopilot, tell the person to switch Copilot to interactive mode and resume the run; then ask it again with the question tool from its brief, never in chat. Never send the answer again with a name, a `via` or an actor, never complete the gate node without an answer, and never record a checkpoint the run has to ask as `skipped`. |
 | `state-skip-before-answer` | The write records a checkpoint `skipped` while it is still on the run's path, in the same write as a checkpoint answer that may take it off the path: the path is read on the state before the write, so the skip cannot be judged there. Nothing was written. Record the checkpoint's answer first, then skip what its answer takes off the path: send the answer alone, then each skip in a write of its own after the next node's brief. Nobody needs to be asked again. |
 | `state-subrun-held-open` | The write starts a `workflow:` node while a step it follows holds a question with no choice yet, and once its child has run no revise can re-run that step. Nothing was written. Settle the question first: ask the checkpoint the run has reached whose revise re-runs that step, or `held-approval` when none does (`references/gates.md` § *The closing checkpoint `held-approval`*), revise the step with the choice in the note, and start the sub-run once nothing it follows holds a question with no choice. |
@@ -460,27 +430,22 @@ Exit `2` carries no code at all and has the table's last rows:
 | `state-gate-option-unknown` | The gate's summary records an option the gate does not offer. The message lists the ones it does offer. Nothing was written. Record the id of the option the operator actually chose, exactly as the gate spells it and never its label, and send the write again. Never re-ask the gate: the answer was given, and only its spelling was wrong. While choices are held, a frozen gate also offers a `revise-<node>` for each step behind it holding one (`references/gates.md` § *For a held choice*), and only while it does. At `held-approval` the options are the ones its brief offers — continue, a `revise-<node>` per node holding a choice, stop — and only continue and stop once its revises are spent; while a held question with no choice yet waits there is no continue — only the revises and stop, and stop alone once the revises are spent too. |
 | `state-absent-invalid` | A node summary's `absent` map is not a map, names an artifact the node does not declare, or gives an entry no reason (§ *Recording an outcome — the detail*). The message lists the declared keys. Nothing was written. Name each artifact by its declared key, never by its path, give the reason in a few words, and send the write again. An artifact the node was meant to produce and did not is not an absence to sanction: the node has not completed. |
 | `state-delegates-unrecorded` | A write completes a `direct:` step whose `brief:` declares `delegates` for the run's host, and the step's summary does not list each of them under `delegated`. The message names the missing agents. Nothing was written. Dispatch each one through the Task tool as the brief's `delegates:` line says — never do its work in the session, whatever the size of the project — then send the closing write again listing every agent dispatched. |
-| `delivery-scope-invalid` | A write completes a step that declares the output `delivery_scope`, and the file at its path is missing or breaks the shape product design's delivery-scope reference defines (§ *The shape*). A missing file is not refused when its absence is sanctioned — the step's `brief:` block lets it go unwritten, or the summary records it under `absent` with a reason — and a `workflow:` step is not held to one, since its child's close checked its own; a file on disk is always checked. One line per problem names the key and what to write instead; the last names the step and the file. Nothing was written. Rewrite the file as the lines say — lists of entries, each with its `name`, never a map keyed by member name — then send the same closing write again. Never drop or rename the output, record it absent, or change the check to get past it. |
+| `delivery-scope-invalid` | A write completes a step that declares the output `delivery_scope`, and the file at its path is missing or breaks the shape the delivery-scope reference defines (§ *The shape*). A missing file is not refused when its absence is sanctioned — the step's `brief:` block lets it go unwritten, or the summary records it under `absent` with a reason — and a `workflow:` step is not held to one, since its child's close checked its own; a file on disk is always checked. One line per problem names the key and what to write instead; the last names the step and the file. Nothing was written. Rewrite the file as the lines say — lists of entries, each with its `name`, never a map keyed by member name — then send the same closing write again. Never drop or rename the output, record it absent, or change the check to get past it. |
 | `state-summary-artifact-outside` | A summary's `artifacts` entry names a `path` or an `html` outside the task folder and every recorded sub-run's folder: a repository file such as `.maister/docs/INDEX.md`, a `../` path that climbs out, or an absolute path elsewhere (§ *Recording an outcome — the detail*). The message names the entry and the task folder. Nothing was written. Name the file relative to the task folder (`outputs/research-report.md`), or leave it out of the summary; a file outside the task folder is not the run's artifact. |
-| `state-summary-item-invalid` | A typed field of a summary holds a value no reader knows: a decision's `by` outside `operator`, `run`, `audit` and `default`; a risk object with no `risk` text, or a `tag` outside `open`, `tradeoff`, `followup`, `stop`, `resolved` and `later`, or an `option` or a `note` that is not text; a `headline` that is empty or not text (one that spans lines or runs past 220 characters is fitted with a `note:` line instead); an `as_recommended` that is not true, false or null; an `on_behalf_of` that is not a name on one line; a `metrics` entry without a label and a value; a `decision_areas` that is not a list of `{area, alternatives_count, chosen_approach}` maps; a `delegated` that is not a list of agent names or built-in agent types; a `recommends` whose option is neither null nor a continue or revise option of a gate waiting on the node, or that carries no one-line reason; or a `gate_family` that is neither null nor a family's name, or that sits on a node no gate closes. It also refuses a write that sends a checkpoint's answer on its node entry — `decisions`, `answer` or `option` under `nodes.<gate>` — where no reader looks: the gate would complete with no answer and the values its answer sets would not be recorded. On Copilot it refuses as well a checkpoint recorded `completed` after a person answered it with no answer item among its `decisions`. Either message spells the shape, and the answer is sent again in it; the person's answer still stands and is never asked again. The message names the field and the allowed values. Nothing was written. Correct that one value and send the write again. A string item is always accepted, so a source or tag you cannot place can be written as plain text. |
+| `state-summary-item-invalid` | A typed field of a summary holds a value no reader knows: a decision's `by` outside `operator`, `run`, `audit` and `default`; a risk object with no `risk` text, or a `tag` outside `open`, `tradeoff`, `followup`, `stop`, `resolved` and `later`, or an `option` or a `note` that is not text; a `headline` that is empty or not text (one that spans lines or runs past 120 characters is fitted with a `note:` line instead); an `as_recommended` that is not true, false or null; an `on_behalf_of` that is not a name on one line; a `metrics` entry without a label and a value; a `decision_areas` that is not a list of `{area, alternatives_count, chosen_approach}` maps; a `delegated` that is not a list of agent names or built-in agent types; a `recommends` whose option is neither null nor a continue or revise option of a gate waiting on the node, or that carries no one-line reason; or a `gate_family` that is neither null nor a family's name, or that sits on a node no gate closes. It also refuses a write that sends a checkpoint's answer on its node entry — `decisions`, `answer` or `option` under `nodes.<gate>` — where no reader looks: the gate would complete with no answer and the values its answer sets would not be recorded. On Copilot it refuses as well a checkpoint recorded `completed` after a person answered it with no answer item among its `decisions`. Either message spells the shape, and the answer is sent again in it; the person's answer still stands and is never asked again. The message names the field and the allowed values. Nothing was written. Correct that one value and send the write again. A string item is always accepted, so a source or tag you cannot place can be written as plain text. |
 | `state-on-behalf-of-not-operator` | A decision carries `on_behalf_of` but was recorded by `run`, `audit` or `default`, or has a shape that reads as the run's. `on_behalf_of` names the person a relaying side says gave an answer, so it belongs only on an answer a person gave. The message names the decision. Nothing was written. If a person gave the answer, send it as theirs, either `by: operator` or the answer shape, keeping `on_behalf_of`. If the run decided it, drop `on_behalf_of`. Never move a decision the run made over to the operator just to keep the name. |
 | `state-question-answer-invalid` | A node's `answer` block could not be folded into its decisions: the node's request file is missing or carries no question set, a question has no answer, an answer names an option the question does not offer, a list answers a single choice, own words answer a question that does not take them, or `answers` names a question the request does not hold. The message names each. Nothing was written — but the gate was already cleared, so the node is `running` and nothing is pending. Re-read the answer file and send its `answer` block again, whole and unchanged; a block retyped by hand is the usual cause. When the answer file itself holds the fault, record each question it cannot answer as `{decision: <its default>, by: default, question_id}`, with an `open` risk naming the answer that could not be read, and continue the node. Never ask the question again in this attempt. |
 | `state-workflow-without-task` | The freeze patch carried no `task` block. Add `task.title` and `task.description` to the freeze patch and send it again. |
 | `state-patch-invalid`, `state-patch-unknown-key`, `state-inline-collection`, `state-workflow-without-nodes`, `state-context-block-unknown` | The engine built a patch the writer will not apply. Stop with `RUN-FAILED: <code>` and report the writer's message verbatim. The run's own context block sent as a top-level key is not among them, nor is that block named again inside `context`: each is written where `context` writes, with a `note:` line. |
-| `edition-collision` | Two editions of this plugin are enabled in the session's settings — the settings files, plus the session's own `--settings` when `MAISTER_SESSION_SETTINGS` names it — so skills may load from either one. Nothing was written, and no write, whether a start or a resume, will land until one edition is disabled. Relay the message verbatim to the operator, since it names both editions, the command that disables each and how a session started with `--settings` makes that layer visible, and stop with `RUN-FAILED: edition-collision`. Don't retry within this session: the fix takes effect only after Claude Code restarts. |
-| `gate-request-unavailable` | This edition of the plugin carries no gate module, so a driven run cannot suspend at a gate. Nothing was written and the request in the patch file is kept. Stop with `RUN-FAILED: gate-request-unavailable` — never ask in session and never take a default answer. |
-| `gate-request-invalid` | The request document, or the question set `gate-request --node` built it from, breaks the request's shape; the message names the first fault: a key the request does not take, a node the frozen graph does not carry, a question set sent for a gate (a gate is asked with its own kind), a question id outside the id rule (`references/in-node-questions.md` § *When a question suspends*) or one two questions share, an option with no id or no label. Nothing was written and the patch file is kept. Correct that field in the document or the set and run `gate-request` again. Never ask in session instead, and never take a default answer. |
-| `gate-request-exists` | A different request already stands in the node's request file: one answered in this attempt of the node, or one spelling another question. Nothing was written. A gate is asked once: read that file rather than asking again, and never overwrite or delete it, because it may already hold the answer. A node asks again in one attempt only as a later round of its question set, once the earlier round's answer is folded. |
-| `gate-request-pending` | Another node of this run is still waiting for its answer, and a run asks one question at a time; the message names that node. Nothing was written. End the turn on that question, and ask this one after it is answered. |
-| `gate-unwritable` | The run's `gates/` folder, a request file in it or the gate index cannot be read or written; `gate-request` writes them, and a write that records an answer regenerates the index. Nothing was left published. Handled exactly like `state-unwritable`: stop with `RUN-FAILED: gate-unwritable`; the operator repairs the directory or starts a new task. |
-| `gate-temp-exists` | The temp twin of the gate index or of a request file is on disk and less than a minute old, so another writer holds it. Nothing was written. Handled exactly like `state-temp-exists`: **do not delete anything**, wait a minute and issue the same call again. |
+| `gate-unwritable` | The run's `gates/` folder or the gate index cannot be read or written; a write that records an answer regenerates the index. Nothing was left published. Handled exactly like `state-unwritable`: stop with `RUN-FAILED: gate-unwritable`; the operator repairs the directory or starts a new task. |
+| `gate-temp-exists` | The temp twin of the gate index is on disk and less than a minute old, so another writer holds it. Nothing was written. Handled exactly like `state-temp-exists`: **do not delete anything**, wait a minute and issue the same call again. |
 | exit `2`, `usage: the patch file …` or `usage: the patch in …` | The document never reached the writer: the flag named another file, or the file is missing, empty or not JSON. Nothing was written and the file is kept. Write the document to the run's own `.state-patch.json`, name that path, and run the verb once more; the same message twice is `RUN-FAILED: writer-unavailable`. |
 | exit `2`, `usage: the patch on stdin …`, or the shell's `argument list too long` | The here-string never delivered a document: it arrived empty or not JSON — most often an apostrophe that closed the single quotes early — or the command line was too long. Nothing was written. Write each apostrophe inside the JSON as `'\''` and run the verb once more, or send the document through the patch file, which a too-long command line always takes; the same message twice is `RUN-FAILED: writer-unavailable`. |
 | exit `2`, any other message | The writer itself did not run — a module it imports is missing, or the verb and its flags were malformed. Nothing was published and nothing was even attempted. Stop with `RUN-FAILED: writer-unavailable` and report the message verbatim. |
 
 **A changed definition never re-freezes an open run.** The graph a run froze is its graph
 for its whole life, and no verb or flag replaces it. A read verb's `…-graph-drift` warning,
-`subrun-graph-drifted`, `dispatch-graph-drifted` and `state-workflow-frozen` share two ways on:
+`subrun-graph-drifted` and `state-workflow-frozen` share two ways on:
 Put back the definition the run froze (`workflow.source`, with its overlays) and the run goes
 on where it stopped, or start a new run from the changed definition. Never revert a person's
 own edit unasked: name both ways and let the person choose.
@@ -544,20 +509,12 @@ rather than a refusal: echo it, there is nothing to recover.
 - `run-held-unapproved` — `task.status` is `completed`, but a choice held for approval has no
   approval; the message names each by node, question and choice. It is judged after
   `run-nodes-unfinished` and before the close-out, so it is the marker whether or not a close-out
-  was published. Ask `held-approval` and run `run-complete` again. Under a driver whose request
-  writer refused that checkpoint, this marker is the run's ending: echo it. A `stopped` or
+  was published. Ask `held-approval` and run `run-complete` again. A `stopped` or
   `failed` run is not judged.
-
-`closeout-unpublished` says the run is dispatch-driven and
-its outbox holds no close-out for this dispatch, or that the outbox root and the dispatch id
-were not given, so nothing could be checked. **The recovery is the step that was missed, not
-a retry**: publish the close-out through the umbrella runtime's outbox verb with the grade
-and the summary the seed's close-out contract asks for, then run `run-complete` again with
-the same `--outbox` root and `--dispatch-id`. Never print `RUN-COMPLETE` by hand.
 
 ## Ending the run — the wrap-up
 
-Under an absent or `terminal` driver a person reads the end: after `run-complete` succeeds, close
+A person reads the end: after `run-complete` succeeds, close
 with one wrap-up message that fits one screen and is the last thing the run prints — six labelled
 sections, in this order, and nothing else.
 
@@ -570,7 +527,7 @@ sections, in this order, and nothing else.
   here: the run has ended;
 - **Follow-ups:** each `followup` risk, one line each, or "none";
 - **Next:** every next step, one line each: the workflow's own as the real command with its
-  real flags (`/maister:development --research=<task-dir>`), then the rest its closing node
+  real flags (`/dev-flow-lite:development --architecture=<task-dir>`), then the rest its closing node
   names. A command that repeats a person's text — the task, a question, a note — carries it
   exactly as they typed it, after the command and its flags: never inside quotes, never
   escaped, a text of several lines on the lines below the command;
@@ -585,10 +542,10 @@ child run driven in session runs `run-complete` with no wrap-up: its parent's wa
 
 ## Project configuration
 
-An optional project-level config file at `.maister/config.yml` (sibling of `.maister/docs/` and `.maister/tasks/`) holds defaults that apply to every workflow. It is scaffolded by `/maister:init` but is not required — when absent, every key falls back to its default.
+An optional project-level config file at `.maister/config.yml` (sibling of `.maister/docs/` and `.maister/tasks/`) holds defaults that apply to every workflow. It is scaffolded by `/dev-flow-lite:init` but is not required — when absent, every key falls back to its default.
 
 ```yaml
-# Maister project configuration.
+# dev-flow-lite project configuration.
 html_output: true     # Generate the operator dashboard + the document pages. false = markdown-only.
 mockup_format: html   # UI mockups: html (pages and a gallery file) or ascii (ascii-mockup-generator), and nothing else; a turn reads it when no format is passed. A written scope is chosen per turn with `format: scope`, never here.
 subagents: {…}        # Optional: the model and effort per subagent, per host (below).
@@ -599,12 +556,12 @@ workflows: {…}        # Optional: per workflow, its steps' HTML pages, its exp
 | Key | Default | Effect |
 |-----|---------|--------|
 | `html_output` | `true` | When `false`, workflows skip the dashboard AND the document pages (`references/grammar.md` § 3.2): no `dashboard.html`/`dashboard-data.js`, nothing opened in a browser, no page drawn. Markdown artifacts, their summary blocks (`orchestrator-patterns.md` § 7), and `orchestrator-state.yml` are produced regardless. |
-| `mockup_format` | `html` | How UI mockups are rendered when a workflow generates them (development's `ui-mockups` node, product-design's `sketches` and `screens` nodes, standalone `/maister:mockup-studio`). `html` → the pages and version gallery a `mockup-studio` turn writes (`.html` files to open; no browser preview). `ascii` → the `ascii-mockup-generator` agent (no Node/browser). Takes only these two values: a written scope is chosen per turn, never here. Auto-falls back to `ascii` when Node.js is unavailable. Independent of `html_output` (mockups are design deliverables, not report companions). |
-| `subagents` | maister's own table: the `light` rung on `effort: high`; `Explore`, `project-analyzer`, `task-classifier`, `test-suite-runner`, `html-companion-writer` and `question-reader` on `light`; `docs-operator` and `standards-scanner` on `{claude: inherit, copilot: standard}`; `task-group-implementer` on `choose: by-plan-tier` (all three rungs, `unassessed: standard`, `ceiling: {claude: deep, copilot: standard}`, no `budget`), except at the built-in fix loops (development's and performance's `verification`, migration's `issue-resolution`), where it takes `model: inherit`; every other agent on the host's choice | The model and effort each subagent is dispatched with, for Claude Code and for Copilot. `tiers` remaps the `light` / `standard` / `deep` ladder (a `claude` cell is an alias — `haiku`, `sonnet`, `opus`, `fable` — and a `copilot` cell a model id, `premium: true` on one billed above one request; `inherit`, in a cell or an entry's `model`, is the session's model); `presets` names model + effort pairs (an effort is `low` … `max`, or `inherit` to send none; an entry's own effort beats its rung's, and a project's rung cell keeps the shipped `high` on `light` unless it sets one); `default`, `agents` and `workflows.<w>[.nodes.<n>].agents` assign an entry — `tier`, `preset`, `model` + `effort`, or for `task-group-implementer` `choose: by-plan-tier` with `allowed`, `unassessed`, `ceiling` (a rung, or one per host) and `budget`. Order: the plan tier, then any entry naming the agent (profile, overlay, the project's step, workflow and agent scopes, maister's own table), then the defaults in that layer order, then the host — so a `default` covers only agents nobody names, and maister's own `light` picks hold until a project names those agents. Overlays and profiles carry the same key without `tiers`. `/maister:init` writes maister's own table out as a real block, its fix-loop node entries included — into a new `config.yml`, or appended to one without a `subagents` key, never over an existing block — with `Explore` on `standard` at high effort for a codebase over its file-count threshold, and presets, a `default`, another per-workflow entry and the implementer's `budget` as commented examples. The block governs the agent calls maister makes; the explore agents a host's own plan mode starts are outside it. The workflow engine's grammar (*Subagent models*) holds the full vocabulary and precedence. |
-| `project` | none: every reviewer infers the profile from `.maister/docs/project/` | The project profile, so the reviewers check what applies to the project instead of a fixed web-service checklist. Every field optional: `kind` (`web-app`, `service`, `daemon`, `cli`, `library`, `plugin`, `desktop`, `mobile`, `data-pipeline`, `infra`), `runtime` (free text), `deploy` (`none`, `local`, `container`, `kubernetes`, `serverless`, `package-registry`, `app-store`), `exposure` (`local`, `internal`, `public`), `data` (the stores it writes; `[]` for none), `scale` (`single-user`, `team`, `multi-tenant`), `ui` (`none`, `web`, `tui`, `native`). A field left out rules no check out. `/maister:init` fills it in from its project analysis and writes it only when the file has no `project:` key, the fields it could not settle commented out. What each field rules out, and how the code reviewer, the production-readiness checker and the pragmatic reviewer split a safeguard's absence from its presence: `implementation-verifier/references/review-findings.md` § The project profile. |
+| `mockup_format` | `html` | How UI mockups are rendered when a workflow generates them (development's `ui-mockups` node, standalone `/dev-flow-lite:mockup-studio`). `html` → the pages and version gallery a `mockup-studio` turn writes (`.html` files to open; no browser preview). `ascii` → the `ascii-mockup-generator` agent (no Node/browser). Takes only these two values: a written scope is chosen per turn, never here. Auto-falls back to `ascii` when Node.js is unavailable. Independent of `html_output` (mockups are design deliverables, not report companions). |
+| `subagents` | dev-flow-lite's own table: the `light` rung on `effort: high`; `Explore`, `project-analyzer`, `task-classifier`, `test-suite-runner`, `html-companion-writer` and `question-reader` on `light`; `docs-operator` and `standards-scanner` on `{claude: inherit, copilot: standard}`; `task-group-implementer` on `choose: by-plan-tier` (all three rungs, `unassessed: standard`, `ceiling: {claude: deep, copilot: standard}`, no `budget`), except at the built-in fix loops (development's `verification`), where it takes `model: inherit`; every other agent on the host's choice | The model and effort each subagent is dispatched with, for Claude Code and for Copilot. `tiers` remaps the `light` / `standard` / `deep` ladder (a `claude` cell is an alias — `haiku`, `sonnet`, `opus`, `fable` — and a `copilot` cell a model id, `premium: true` on one billed above one request; `inherit`, in a cell or an entry's `model`, is the session's model); `presets` names model + effort pairs (an effort is `low` … `max`, or `inherit` to send none; an entry's own effort beats its rung's, and a project's rung cell keeps the shipped `high` on `light` unless it sets one); `default`, `agents` and `workflows.<w>[.nodes.<n>].agents` assign an entry — `tier`, `preset`, `model` + `effort`, or for `task-group-implementer` `choose: by-plan-tier` with `allowed`, `unassessed`, `ceiling` (a rung, or one per host) and `budget`. Order: the plan tier, then any entry naming the agent (profile, overlay, the project's step, workflow and agent scopes, dev-flow-lite's own table), then the defaults in that layer order, then the host — so a `default` covers only agents nobody names, and dev-flow-lite's own `light` picks hold until a project names those agents. Overlays and profiles carry the same key without `tiers`. `/dev-flow-lite:init` writes dev-flow-lite's own table out as a real block, its fix-loop node entries included — into a new `config.yml`, or appended to one without a `subagents` key, never over an existing block — with `Explore` on `standard` at high effort for a codebase over its file-count threshold, and presets, a `default`, another per-workflow entry and the implementer's `budget` as commented examples. The block governs the agent calls dev-flow-lite makes; the explore agents a host's own plan mode starts are outside it. The workflow engine's grammar (*Subagent models*) holds the full vocabulary and precedence. |
+| `project` | none: every reviewer infers the profile from `.maister/docs/project/` | The project profile, so the reviewers check what applies to the project instead of a fixed web-service checklist. Every field optional: `kind` (`web-app`, `service`, `daemon`, `cli`, `library`, `plugin`, `desktop`, `mobile`, `data-pipeline`, `infra`), `runtime` (free text), `deploy` (`none`, `local`, `container`, `kubernetes`, `serverless`, `package-registry`, `app-store`), `exposure` (`local`, `internal`, `public`), `data` (the stores it writes; `[]` for none), `scale` (`single-user`, `team`, `multi-tenant`), `ui` (`none`, `web`, `tui`, `native`). A field left out rules no check out. `/dev-flow-lite:init` fills it in from its project analysis and writes it only when the file has no `project:` key, the fields it could not settle commented out. What each field rules out, and how the code reviewer, the production-readiness checker and the pragmatic reviewer split a safeguard's absence from its presence: `implementation-verifier/references/review-findings.md` § The project profile. |
 | `workflows` | none | Per workflow name: `html_companions` (a step's list of artifact keys, `[]` for no page; the last layer over the definition, its overlays and the profile, `references/grammar.md` § 12), `explainers` (a step that declares an explainer page — an artifact whose path ends in `-explainer.html` — mapped to `false` to turn that page off: the step's `explainer:` line then reads `off` and the step records it absent with the config's reason; `true`, the default, keeps it) and `auto_continue` (gate ids the run continues without asking, recorded `by: config`; only a gate with one plain continue that grants nothing, `references/gates.md` § *A gate the project's config continues*). |
 
-**How it is read**: once per run, into state, so a resume is consistent and an edit of the file reaches the next run, never one under way; every later reader reads state, not the file. The freeze fills `orchestrator.options.html_output` and `orchestrator.options.mockup_format` from the file when the patch sends none (`true` and `html` when the file or the key is absent; any `mockup_format` other than `html` or `ascii` is recorded `html`, with a warning) — § *What the freeze write adds*. `subagents` is read by the engine's freeze instead: it judges the block, folds in the overlays' and the profile's, and records the result as `orchestrator.options.subagents`, which `dispatch-model` and the `runs:` line of a node's brief read (`references/verbs.md` § *Model and effort on every agent call*). A block with an error is refused whole, with a warning, and maister's own table applies; an edit of the file reaches the next run, never one under way. **A ladder handed to the session** is read by the same freeze: whatever starts the session — a script, a CI job, a launcher — may set the environment variable `MAISTER_SUBAGENTS` to a JSON object holding `tiers` and `agents`, in the shape of those two keys of the block, or to the path of a file holding one (a value that opens with `{` is the JSON; a relative path is read from the project root). Its entries outrank the profile's, the overlays' and the project's, and a rung it names is maister's own cell with its cells laid over, the project's remap of that rung unread. The freeze judges it on its own and records it as `orchestrator.options.subagents.handed_in`: `{source, fingerprint, applied, tiers, agents}`, where `source` is `env` or `file`, `fingerprint` is `sha256:` over the bytes read (left out when the path could not be read) and `applied` says whether it is in force. One with an error — a fault the block's own judgement names, a `preset`, a value that is not JSON, an unreadable path — is refused whole with a `subagents-error:MAISTER_SUBAGENTS` warning, recorded with `applied: false` and neither `tiers` nor `agents`, and the project's settings apply; the run starts either way. The run reads its copy from then on and never the variable, so a resume in a session handed another ladder, or none, keeps its models, and `dispatch-model` says so in one note. With the variable unset or blank nothing is read and no key is written. `project` is read by the freeze too: a field with a bad value is a warning and is left out, never a refusal, and the profile is recorded as `orchestrator.options.project`, which `review-brief` copies into each cycle's brief as `profile` with `source: config`. A run frozen with no profile hands its reviewers `source: none`, and each infers the profile from the project's docs. `/maister:run --check` judges the key the same way. `workflows` is read by the freeze for the run's own workflow name: the entry is judged against the definition folded with the overlays and the profile, each bad entry (an unknown step or gate, a gate that grants or offers more than one plain continue, an explainer entry on a step that declares no explainer page, a malformed value) is a `workflows-config:` warning and dropped, and what survives is recorded as `orchestrator.options.workflow_config`, which every companion check, `node-brief` and the dashboard read. `--check` reports the same warnings, and an entry naming no workflow.
+**How it is read**: once per run, into state, so a resume is consistent and an edit of the file reaches the next run, never one under way; every later reader reads state, not the file. The freeze fills `orchestrator.options.html_output` and `orchestrator.options.mockup_format` from the file when the patch sends none (`true` and `html` when the file or the key is absent; any `mockup_format` other than `html` or `ascii` is recorded `html`, with a warning) — § *What the freeze write adds*. `subagents` is read by the engine's freeze instead: it judges the block, folds in the overlays' and the profile's, and records the result as `orchestrator.options.subagents`, which `dispatch-model` and the `runs:` line of a node's brief read (`references/verbs.md` § *Model and effort on every agent call*). A block with an error is refused whole, with a warning, and dev-flow-lite's own table applies; an edit of the file reaches the next run, never one under way. **A ladder handed to the session** is read by the same freeze: whatever starts the session — a script, a CI job, a launcher — may set the environment variable `MAISTER_SUBAGENTS` to a JSON object holding `tiers` and `agents`, in the shape of those two keys of the block, or to the path of a file holding one (a value that opens with `{` is the JSON; a relative path is read from the project root). Its entries outrank the profile's, the overlays' and the project's, and a rung it names is dev-flow-lite's own cell with its cells laid over, the project's remap of that rung unread. The freeze judges it on its own and records it as `orchestrator.options.subagents.handed_in`: `{source, fingerprint, applied, tiers, agents}`, where `source` is `env` or `file`, `fingerprint` is `sha256:` over the bytes read (left out when the path could not be read) and `applied` says whether it is in force. One with an error — a fault the block's own judgement names, a `preset`, a value that is not JSON, an unreadable path — is refused whole with a `subagents-error:MAISTER_SUBAGENTS` warning, recorded with `applied: false` and neither `tiers` nor `agents`, and the project's settings apply; the run starts either way. The run reads its copy from then on and never the variable, so a resume in a session handed another ladder, or none, keeps its models, and `dispatch-model` says so in one note. With the variable unset or blank nothing is read and no key is written. `project` is read by the freeze too: a field with a bad value is a warning and is left out, never a refusal, and the profile is recorded as `orchestrator.options.project`, which `review-brief` copies into each cycle's brief as `profile` with `source: config`. A run frozen with no profile hands its reviewers `source: none`, and each infers the profile from the project's docs. `/dev-flow-lite:run --check` judges the key the same way. `workflows` is read by the freeze for the run's own workflow name: the entry is judged against the definition folded with the overlays and the profile, each bad entry (an unknown step or gate, a gate that grants or offers more than one plain continue, an explainer entry on a step that declares no explainer page, a malformed value) is a `workflows-config:` warning and dropped, and what survives is recorded as `orchestrator.options.workflow_config`, which every companion check, `node-brief` and the dashboard read. `--check` reports the same warnings, and an entry naming no workflow.
 
 ## The common fields
 
@@ -614,10 +571,9 @@ the writer's is ever sent: the writer drops it with a `note:` line (the opening 
 - `orchestrator.started_phase`, `completed_phases`, `failed_phases` — derived by the writer from `workflow.nodes` on every write.
 - `orchestrator.created`, `updated`, `task_path`, `policy_hash` — the freeze's, `updated` restamped on every status change (§ *What the freeze write adds*).
 - `orchestrator.options` — an open map merged key by key: `sequential` (set by `--sequential`, read by the implementation loop), `html_output` and `mockup_format` (§ *Project configuration*), `inputs` and `ceiling` (the freeze patch, engine Step 4), `subagents`, `project`, `workflow_config` and `delegation` (recorded by the freeze), and each workflow's own keys (its guide).
-- `orchestrator.driver` — who drives the run, absent meaning terminal, written whole (the opening section).
+- `orchestrator.driver` — `{kind: terminal}`, absent meaning the same, written whole (the opening section).
 - `orchestrator.classes_questions` — the writer's, recorded at the freeze (§ *What the freeze write adds*).
-- `orchestrator.gate_pending` — the suspended gate's marker, set and cleared only as `references/gates.md` § *Driver-suspended mode — the write order* says.
-- `orchestrator.parent` — a child run's link to its parent, sent by its freeze (`references/sub-runs.md` § *Walk one*).
+- `orchestrator.parent` — a child run's link to its parent, sent by its freeze (`references/sub-runs.md` § *The walk*).
 - `task.title`, `task.description`, `task.key` — the freeze patch (engine Step 4). These and every value under `orchestrator.options.inputs` are a person's words: send them exactly as the person wrote them. The writer stores them as given, with quotes, apostrophes, backslashes, brackets and line breaks, and never refuses one, so never reword them.
 - `task.status` — the writer's at the freeze, then the closing patch's (the opening section).
 - `task.base_commit` — the writer's, recorded at the freeze and moved only by `move-base`.

@@ -5,7 +5,7 @@ version 1. The built-in workflows beside this skill are written in it, and so is
 a project keeps in `.maister/workflows/`. A definition says which nodes exist, what each one
 needs, what guards it, what it runs and what it declares. The companion says how each `direct:`
 node does its work. Everything below is enforced by the same validator the engine runs before it
-freezes a run, so `/maister:run <name> --check` (§ 14) is the way to find out whether a file says
+freezes a run, so `/dev-flow-lite:run <name> --check` (§ 14) is the way to find out whether a file says
 what you meant.
 
 A version 1 document is **closed**. A key the grammar does not define is an error at every level
@@ -24,22 +24,13 @@ the plugin's test suite, so the table and the code cannot disagree.
 | `.maister/workflows/<name>.md` | Its prose companion (§ 11) |
 | `.maister/workflows/<name>.overlay.yml` | An **overlay** of the definition named `<name>`, applied whenever that name runs (§ 12) |
 | `.maister/workflows/<name>.overlay.md` | The overlay's companion: the sections of `direct:` nodes the overlay adds |
-| `.maister/workflows/generated/<name>.yml` | A generated chain, published by the chain planner for one ticket — never written by hand, never overlaid. Its run is classed by the autonomy policy's rows under the reserved workflow name `generated`, whatever its own name |
 
-A name is looked up in one order, first hit winning: the eject, then the generated chain, then the
-overlay laid over the built-in, then the built-in. An overlay beside an eject or a generated chain
+A name is looked up in one order, first hit winning: the eject, then the
+overlay laid over the built-in, then the built-in. An overlay beside an eject
 of its name is **never applied**, and validation warns `overlay-ignored`. An overlay needs a base:
 one whose name has no definition to lay it over — no eject and no built-in — is refused, naming
 the missing base. An extra overlay passed with `--overlay` may be named anything; its companion
 is the same path with `.md`.
-
-**A chain is a definition with a node carrying `dir:`**, judged on the folded graph — base,
-overlays and profile — so an overlay that adds a `dir:` node turns the workflow into a chain.
-Chains dispatch into member repositories and are started from maister cockpit, never from
-`/maister:run`. **A chain-only workflow** — one a chain reaches as `workflow:<name>` from a node
-carrying `dir:`, and that has nothing to do anywhere else — declares `chain_only: true`. Its
-freeze is refused under an absent or `terminal` driver, before anything is written, so a start
-from the terminal leaves no run and opens no dashboard.
 
 **The file name and `name:` agree.** A run is looked up, stored and resumed under the workflow's
 name — its runs live in `.maister/tasks/<name>/` — so a file whose `name:` says something else
@@ -74,14 +65,13 @@ judges nothing else — so a newer definition in a mixed fleet is a diagnostic, 
 |---|---|---|
 | `name` | yes | Lower-case letters, digits and dashes, starting with a letter; the file's name without `.yml` |
 | `version` | yes | `1` |
-| `description` | no | One line of plain text: what the workflow is for and when to use it. `/maister:work` offers the workflow by it, ahead of the companion's first paragraph. Outside the recorded identity |
+| `description` | no | One line of plain text: what the workflow is for and when to use it. `/dev-flow-lite:work` offers the workflow by it, ahead of the companion's first paragraph. Outside the recorded identity |
 | `inputs` | no | Input name → declaration (§ 8.1) |
 | `outputs` | no | What a parent run may read when this workflow runs as its child (§ 8.3) |
 | `display` | no | Icons, titles, option labels and gate headers for the dashboard and the gate question, and each gate's kind (§ 3.1) |
 | `nodes` | yes | Node id → node (§ 4) |
 | `html_companions` | no | Node id → the artifact keys whose markdown the engine draws a page for (§ 3.2) |
 | `brief` | no | Node id → the data a node's brief prints beside its prose (§ 3.3) |
-| `chain_only` | no | `true` for a workflow that runs only as a step of a chain (§ 1); default `false`. Outside the recorded identity |
 | `changes_code` | no | `true` for a workflow that changes the project's code; default `false`. Omitting it reads as `false`. It tells a reader what the workflow does: no run reads it, and the engine does not verify it. Outside the recorded identity. An overlay may raise it (§ 12); `locate --name` reports the folded value |
 
 `profiles:` is not a definition key: profiles belong to an overlay, and a definition's own are
@@ -126,7 +116,7 @@ companion's `# Title` line (§ 11).
 | `documentation-approval` | Documentation written for its readers |
 
 **A gate's kind is for routing and labels, and nothing else.** A reader outside the run, such as
-a driver that shows a checkpoint or sends it to the person who should answer, reads the kind
+a reader that shows a checkpoint, reads the kind
 to say what the gate is. It never chooses a gate's family or class: a definition is a file anyone
 who can commit may write, so a gate is classed exactly as it would be with no kind. The gate's
 checkpoint and its request carry the kind as `gate_kind`, absent when none is declared
@@ -242,8 +232,6 @@ state, which is why the set is closed. An `id:` written inside a node is refused
 | `ask` | gate | The question the gate asks, shown as written: a `${…}` in it is refused (a question that names the run's part is a part ask, § 3.1). A task node may not carry it |
 | `options` | gate | The gate's answers and their effects (§ 6). A task node may not carry it |
 | `on` | both | Which endings of the node's needs let it run (§ 7) |
-| `dir` | task | A member repository this node dispatches into, which makes the definition a chain; may interpolate |
-| `provider` | task | The host a dispatched node's worker runs on, `claude` or `copilot`; only on a node that carries `dir:` |
 
 **Order.** Execution follows the ready set, not the file. Among nodes ready at once, the frozen
 order breaks the tie by id, and the order `needs` lists its entries in carries no meaning. A cycle
@@ -257,7 +245,7 @@ in `needs` is an error that prints the cycle.
 | `skill` | `skill:<name>` or `skill:<plugin>:<name>` | A skill, through the host's Skill tool |
 | `agent` | `agent:<name>` or `agent:<plugin>:<name>` | An agent, through the host's Task tool |
 | `direct` | `direct:<name>` | The engine itself, following the companion section named `<name>` (§ 11) |
-| `workflow` | `workflow:<name>` or `workflow:builtin:<name>` | Another workflow: a child run of its own, or — with `dir:` — a dispatch into a member repository |
+| `workflow` | `workflow:<name>` or `workflow:builtin:<name>` | Another workflow, run as a child run of its own |
 
 A name is lower-case letters, digits and dashes, starting with a letter. A skill or an agent may
 name the plugin that ships it with one colon; anything else — a path, a second colon, a scheme
@@ -276,8 +264,7 @@ A bare name is looked for in four tiers, in this order, and the first hit wins:
 | `plugin` | this plugin's `skills/<name>/SKILL.md` | this plugin's `agents/<name>.md` |
 | `installed` | `skills/<name>/SKILL.md` under every other installed plugin — Claude Code's plugin cache and install index, Copilot CLI's installed-plugins directory | `agents/<name>.md` under each |
 
-The project is the directory the host declares, else the one the run starts in; in a workspace it
-is the workspace root. Both hosts' layouts are searched whatever host is running.
+The project is the directory the host declares, else the one the run starts in. Both hosts' layouts are searched whatever host is running.
 
 - **Shadowing.** Your project's and your own skills sit above this plugin's on purpose, because
   the host resolves them that way when it finally runs the node. A skill of yours named like one
@@ -286,25 +273,18 @@ is the workspace root. Both hosts' layouts are searched whatever host is running
   — this plugin under its own name included — and never in the project or user tiers. Name the
   plugin when two ship the same name, or when you mean the plugin's and not a shadow.
 - **Not found** is a warning, `unresolved-reference:<node>:<target>`, not an error: a plugin
-  installed later or the project the chain runs in may still provide it. A typo therefore
+  installed later or the project the run is in may still provide it. A typo therefore
   surfaces only when the node is reached — read the warnings.
 - **What resolved, and where.** The check's `resolved` list names each target and the tier that
   answered it — `project`, `user`, `plugin` or `installed`; for a `direct:` target, `companion`
   when the companion carries its section and `conventions` when it has none (§ 11). A target you
   meant to come from your project that answers `plugin` is the shadowing case caught early.
 
-A node that carries `dir:` is stricter: its target must resolve and must be able to run with
-nobody at the keyboard. The workspace validator judges that: a `workflow:` target always
-qualifies, because the engine runs it, and a `skill:` target qualifies only when its `SKILL.md`
-frontmatter declares `driver_aware: true`.
-
 ### 5.2 `workflow:` targets
 
-A `workflow:` target resolves by the lookup of § 1. **Without `dir:`** it starts a child run — its
+A `workflow:` target resolves by the lookup of § 1. It starts a child run — its
 own task directory beside this run's, its own frozen graph — and the node waits for it and adopts
-its outcome (§ 13.1). **With `dir:`** it keeps its dispatch meaning and hands the work to a member
-repository instead. One key tells the two apart, and a node cannot do both. A target found nowhere
-warns, as above.
+its outcome (§ 13.1). A target found nowhere warns, as above.
 
 ## 6. Gates
 
@@ -394,8 +374,7 @@ one answer and is not asked a second time:
 `grants` is a non-empty list, each name once, on the continue option only — a stop ends the run
 and a revise asks the gate again, so no node after either answer would act on it. The engine
 itself grants no permission and acts on none. It shows each grant wherever the gate is shown, in
-the option's label and in the checkpoint, and that makes the answer an informed approval. A
-driver that delivers the answer registers the grants for the worker. The node prose after the
+the option's label and in the checkpoint, and that makes the answer an informed approval. The node prose after the
 gate does what each grant names, and asks nothing more. The grants are part of the graph's
 identity, in the closed set's order, so adopting one moves the definition's hash; a name is only
 ever appended to the set, so a definition's hash stays where it was. No grant merges.
@@ -485,7 +464,7 @@ owed and never offers to record it skipped. Validation warns `skip-guard-not-pur
 is refused. A write that records such a gate `skipped` lands and warns `skip-guard-skipped:<node>`.
 The fix is a guard on an input or a gate's value, or a gate reduced to a single plain continue.
 A gate whose guard reads false and that neither this rule nor a held choice asks
-(`references/in-node-questions.md` § *When the policy classes a question*) is never asked: `gate-brief` and `gate-request` refuse it `gate-guard-false`,
+(`references/in-node-questions.md` § *When the policy classes a question*) is never asked: `gate-brief` refuses it `gate-guard-false`,
 naming the write that records it skipped.
 
 <!-- vocabulary: ON_VALUES -->
@@ -564,9 +543,9 @@ no `outputs`.
 ```yaml
 outputs:
   artifacts:
-    report: research-foundation.artifacts.report
+    report: analysis.artifacts.report
   values:
-    conclusions: research-foundation.values.conclusions
+    conclusions: analysis.values.conclusions
 ```
 
 Each entry maps an exposed key to exactly one node output, `<node>.<kind>.<key>`, with the kind
@@ -578,8 +557,7 @@ definition only and is part of the recorded identity: adding one changes the def
 
 ## 9. Interpolation
 
-`${…}` is substituted in two keys only — `with` and `dir` — however deeply nested inside
-`with`. A gate's `ask` is shown as written, and `validate` refuses a reference there; a part ask (§ 3.1) takes `${inputs.part}` alone, filled in when the gate is asked. Every reference is one of:
+`${…}` is substituted in one key only, `with`, however deeply nested inside it. A gate's `ask` is shown as written, and `validate` refuses a reference there; a part ask (§ 3.1) takes `${inputs.part}` alone, filled in when the gate is asked. Every reference is one of:
 
 | Reference | Is |
 |---|---|
@@ -592,15 +570,15 @@ transitively — because nothing else has run by then. A reference to anything e
 outside the closure, and a `${` that never closes are all errors. There is nothing to substitute
 in an artifact path, a `when` (which has its own form) or `uses`.
 
-**How the engine substitutes.** Before a node runs, the driver fills in every `${…}` of its
-`with:` and `dir:` from the run's state, never from a recollection of it, and `node-brief` prints
-both filled in:
+**How the engine substitutes.** Before a node runs, the engine fills in every `${…}` of its
+`with:` from the run's state, never from a recollection of it, and `node-brief` prints
+it filled in:
 
 | Reference | Resolves to |
 |---|---|
 | `${inputs.<name>}` | `orchestrator.options.inputs.<name>`; else the input's declared `default`; else null |
 | `${<node>.values.<key>}` | the value the node recorded in `workflow.nodes.<node>.values`. A skipped node recorded its bools false and its strings and enums null |
-| `${<node>.artifacts.<key>}` | the path the node declares, joined onto the task directory of the run that wrote it and spelled repository-root-relative (`references/writing-state.md` § *Recording an outcome — the detail*). A node with `dir:` declares a member repository's path: a dispatch envelope reads it in that dispatch's worktree once its close-out is published; one that also runs a `workflow:` is read at the path its worker's close-out lists for the key, in that worktree (the umbrella skill, `seed`) |
+| `${<node>.artifacts.<key>}` | the path the node declares, joined onto the task directory of the run that wrote it and spelled repository-root-relative (`references/writing-state.md` § *Recording an outcome — the detail*). |
 
 **A value keeps its type when the reference is the whole string.** `with: {deep:
 "${intake.values.deep}"}` hands over the bool `true`, and a null stays null. A reference inside
@@ -609,7 +587,7 @@ node may have left null** into a node that still runs — have that node's prose
 from state instead, where its absence is visible.
 
 **The sub-run join.** A `workflow:` node's own `with:` is interpolated first, and the result is
-what the child freezes as its inputs (W2, `references/sub-runs.md` § *Walk one*). Once the parent has adopted
+what the child freezes as its inputs (W2, `references/sub-runs.md` § *The walk*). Once the parent has adopted
 the child's outcome (W4), `${<node>.values.<key>}` is the value W4 copied onto the node, and
 `${<node>.artifacts.<key>}` the child's declared path joined onto the node's `values.task_path`.
 
@@ -685,9 +663,9 @@ a step reads (its sanctioned absences, budget, recommendation and question defau
 lives in `brief:`, never in the prose, and a budget never in `with:`, where it would be inert.
 
 **The top of the companion introduces the workflow.** Its `# Title` line is the workflow's title,
-and its first paragraph is the summary `/maister:run --list` shows and `/maister:work` offers the
+and its first paragraph is the summary `/dev-flow-lite:run --list` shows and `/dev-flow-lite:work` offers the
 workflow by — unless the definition carries a `description:`, which is preferred. A project
-workflow with neither warns `workflow-undescribed`, because `/maister:work` has nothing to match
+workflow with neither warns `workflow-undescribed`, because `/dev-flow-lite:work` has nothing to match
 a task against. Node sections follow it. A workflow that can run as a child and behaves
 differently as one adds an `## Embedded mode` section saying how (§ 13.1); one that runs the same
 way as a child carries none.
@@ -731,7 +709,6 @@ eject:
 | Tunable | How it merges |
 |---|---|
 | `with` | Key by key, one level deep: a key you name takes your value, `null` deletes the key, a key you leave out keeps its value, and a key whose value is a map is replaced whole |
-| `provider` | Replaces the node's own, `claude` or `copilot` |
 
 **`add`** introduces a node under an id the graph does not carry. It must attach through a
 non-empty `needs`. An added node takes every node key, plus one:
@@ -777,8 +754,8 @@ overlay's over the project's, and any entry naming an agent, the shipped table's
 over every `default`. The shipped table puts the clerical agents and `Explore` on `light`, whose
 cell carries `effort: high`, and `task-group-implementer` on the planner's tier (`choose:
 by-plan-tier` over the whole ladder, `unassessed: standard`, `ceiling: {claude: deep, copilot:
-standard}`, no `budget`), except in the built-in fix-loop nodes — development's and
-performance's `verification`, migration's `issue-resolution` — where it has `model: inherit`;
+standard}`, no `budget`), except in the built-in fix-loop nodes — development's
+`verification` — where it has `model: inherit`;
 the three verification reviewers and `spec-auditor` on `tier: {claude: deep, copilot: standard}`;
 every other agent inherits. A `ceiling` is a rung or a rung per host, and a host it does not
 name has the top rung. An entry's `tier` is a rung, `inherit`, or one of them per host; an entry
@@ -808,7 +785,7 @@ again after every upgrade.
 
 ### 13.1 A workflow that can run as a child
 
-A `workflow:` node without `dir:` starts the named workflow as a child run. Only a workflow built
+A `workflow:` node starts the named workflow as a child run. Only a workflow built
 for it can be one:
 
 1. Declare `embedded: {type: bool, required: false, default: false}` under `inputs:`.
@@ -817,8 +794,7 @@ for it can be one:
 3. Declare a workflow-level `outputs:` block (§ 8.3) naming every artifact and value a parent may
    read.
 4. Give every question a node asks inside itself a default in its *Without question sets* line,
-   because a child under a cockpit or dispatch driver is never asked one. A question that truly needs a
-   person becomes a gate.
+   for when nobody can answer. A question that truly needs a person becomes a gate.
 5. Keep exposed values short and flow-safe; detail belongs in an artifact.
 6. Where a step behaves differently as a child, say how under an `## Embedded mode` section of
    the companion; a workflow that runs the same way as a child needs none.
@@ -830,7 +806,7 @@ writes them onto the calling node as the address of its child. Validation warns
 `unresolved-subrun-input` for a `with:` key the child does not declare or a required child input
 with no default that is not passed, and `unresolved-subrun-output` for a key
 the child does not expose. The walks, the refusals and the worked state pair are
-`references/sub-runs.md` § *Walk one*, § *Walk two*, § *Refusals, in one place* and § *The worked state pair*.
+`references/sub-runs.md` § *The walk*, § *Refusals, in one place* and § *The worked state pair*.
 
 ### 13.2 A fix loop inside one node
 
@@ -841,8 +817,8 @@ in its prose:
   the check passes.
 - **It states the budget:** the number of attempts in `brief:` `budget`, never in `with:`, and
   what happens between attempts in its *Budget* part.
-- **It states what exhaustion means.** Under a terminal driver, ask whether to proceed with the
-  known issues or stop. Under a cockpit or dispatch driver nobody can answer, so the node records
+- **It states what exhaustion means.** Ask whether to proceed with the
+  known issues or stop. When nobody can answer, the node records
   `failed`, or records the issues it could not fix as open risks in its summary so the next gate
   shows them.
 - **It keeps the artifact current.** The report the gate is answered against must carry the
@@ -875,7 +851,7 @@ only publish and abandon. The `draft` section carries its *Re-run* part (§ 11).
 
 ## 14. Checking a definition
 
-`/maister:run <name> --check` finds the definition by name, lays the overlays the lookup finds and
+`/dev-flow-lite:run <name> --check` finds the definition by name, lays the overlays the lookup finds and
 any `--overlay` you pass over it, selects `--profile` when given, and validates the result. It
 starts nothing. Each error names its file, its node, the dotted path of the field and a message;
 where the fix is mechanical, a hint follows. A report with errors cannot become a run, because the
@@ -888,8 +864,8 @@ Warnings never block, and each one is worth reading:
 | `unresolved-reference:<node>:<target>` | A `skill:`, `agent:` or `workflow:` target found in no tier or home — a typo, or something not installed here |
 | `added-node-no-dependents:<path>:<node>` | An added node nothing waits for; list the nodes that should wait under `before:` |
 | `node-no-dependents:<path>:<node>` | A definition's own node nothing waits for and the run does not end on; add it to a later node's `needs`. An `on: failure` or `on: always` node is exempt |
-| `overlay-ignored:<name>:<home>` | An overlay beside an eject or a generated chain of its name, never applied |
-| `workflow-undescribed:<name>` | A project workflow with neither a `description:` nor a companion paragraph, which `/maister:work` cannot offer |
+| `overlay-ignored:<name>:<home>` | An overlay beside an eject of its name, never applied |
+| `workflow-undescribed:<name>` | A project workflow with neither a `description:` nor a companion paragraph, which `/dev-flow-lite:work` cannot offer |
 | `exposed-output-disabled:<path>:<node>` | An exposed output whose node an overlay or profile removed; the key is dropped |
 | `unresolved-subrun-input:<node>:<name>` | A required child input with no default missing from `with:`, or a `with:` key the child does not declare |
 | `unresolved-subrun-output:<node>:<name>` | A key the calling node declares that the child does not expose, or exposes at another path |
@@ -912,7 +888,3 @@ Warnings never block, and each one is worth reading:
 | `reserved-key:<key>` | A reserved key (§ 10), parsed and ignored |
 | `newer-format` | A version above 1: only the structure and the cycle check ran |
 
-A workspace is set up and validated through the Pro edition, whose validation additionally checks
-every `dir:` against the members the manifest declares and that each dispatched target can run
-unattended. It judges each definition as written and applies no overlays, so an overlay is checked
-with `--check`.

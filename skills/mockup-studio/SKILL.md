@@ -1,6 +1,6 @@
 ---
-name: maister:mockup-studio
-description: Draws one new version of a set of UI mockups per call — a turn — under a folder it is given, as HTML pages with a gallery, as terminal ASCII or as a written scope, bound to the project's design language through its grounding pack. Never asks a question, under any driver; run it again with the same folder for the next version, and every earlier version stays. Reachable as the `mockup-studio` workflow, from a workflow node (development's and product-design's mockup steps) or another skill (quick-design's sketches), and from the terminal with `--turn`, `--ground`, `--capture`, `--shell` and `--view`.
+name: dev-flow-lite:mockup-studio
+description: Draws one new version of a set of UI mockups per call — a turn — under a folder it is given, as HTML pages with a gallery, as terminal ASCII or as a written scope, bound to the project's design language through its grounding pack. Never asks a question; run it again with the same folder for the next version, and every earlier version stays. Reachable as the `mockup-studio` workflow, from a workflow node (development's mockup step), and from the terminal with `--turn`, `--ground`, `--capture`, `--shell` and `--view`.
 user-invocable: true
 ---
 
@@ -27,7 +27,7 @@ it, and the ASCII agent only writes its document.
 | The call carries | Entry | What happens |
 |---|---|---|
 | A node's `with:` values together with the `run-context` output | **Node mode** | One turn. It never hands off to the workflow engine and never reads flags, whatever the values hold. With no `task_path`, the turn writes under the task directory `run-context` names |
-| The same named values from another skill, or from a running workflow node's own prose, with `task_path` set | **Inline call** (quick-design, product-design's convergence) | Handled as node mode with no `run-context` and no `record`, so no run record is written. It never hands off. `task_path` is required: without it, say so and write nothing |
+| The same named values from another skill, or from a running workflow node's own prose, with `task_path` set | **Inline call** | Handled as node mode with no `run-context` and no `record`, so no run record is written. It never hands off. `task_path` is required: without it, say so and write nothing |
 | Flags or bare text, typed by a person | **Terminal entry** | *Terminal entries* below, read before any step of *The turn*: most typed turns hand off to the workflow engine there and run no step in this session |
 
 Only a call made of flags or bare text is a terminal entry.
@@ -120,7 +120,7 @@ does next. A caller's step closes after it, never between the two.
      cannot dispatch an agent never rebuilds in its own place: it takes the next row, and draws
      each existing screen a changed source backs as `reference-missing` (step 4).
    - `stale` in any other way: use it as it is, record it stale, and add the note "The grounding
-     pack is stale (<reasons>); run /maister:mockup-studio --ground to refresh it." Only the case
+     pack is stale (<reasons>); run /dev-flow-lite:mockup-studio --ground to refresh it." Only the case
      above rebuilds an existing pack.
    - `fresh` (also with `schema-newer` alone): use it.
    - Building or rebuilding was tried and failed, or `grounding-malformed`: draw from the codebase
@@ -227,8 +227,8 @@ does next. A caller's step closes after it, never between the two.
      On a refusal, map it (`render-touches-dom` to the degraded code of that name, every other code
      to `render-failed`), write sketch screens drawn from the same scenes into `.turn.json`, set
      `fidelity: sketch`, delete any `.frames.json` left in the folder, and keep `prototype.html`.
-   - **ascii:** dispatch the `maister:ascii-mockup-generator` agent with the Task tool, with the
-     model and effort `node <plugin root>/skills/workflow-engine/scripts/workflow.mjs dispatch-model --agent=maister:ascii-mockup-generator --host=claude`
+   - **ascii:** dispatch the `dev-flow-lite:ascii-mockup-generator` agent with the Task tool, with the
+     model and effort `node <plugin root>/skills/workflow-engine/scripts/workflow.mjs dispatch-model --agent=dev-flow-lite:ascii-mockup-generator --host=claude`
      prints just before (inside a workflow run add `--state=<run's orchestrator-state.yml>
      --node=<the node under way>`). Its `Output Target` is the absolute
      `<version_dir>/ascii-mockups.md`; pass `against`'s `ascii-mockups.md` when `against` is an
@@ -323,7 +323,7 @@ does next. A caller's step closes after it, never between the two.
 
    Publishing an `html` or a written version also opens its page once, as a file in the person's default
    browser, when a person is at the terminal: no run at all, or a run with no driver or a terminal
-   one. Never under a cockpit or dispatch driver. The script reads that and does this, so no step
+   one. Never for a run driven any other way. The script reads that and does this, so no step
    here or in a caller opens it again (`references/turn-contract.md` § *Layout*). Opening is best effort: a
    failed open changes nothing and is not degradation, and the close still names the path. That
    page hands over to the shell at the version when scripts run, over a plain list of its screens.
@@ -432,7 +432,7 @@ turn writes by hand, in the shapes `references/turn-contract.md` § *The files a
 
 That path takes no pictures: it writes ASCII or a written scope. Its close gains: "Node is
 unavailable, so the folder's shell was not refreshed and does not list `<version>`; run
-`/maister:mockup-studio --shell --task=<folder>` where Node runs."
+`/dev-flow-lite:mockup-studio --shell --task=<folder>` where Node runs."
 
 
 ---
@@ -441,15 +441,15 @@ unavailable, so the folder's shell was not refreshed and does not list `<version
 
 | Typed | What runs |
 |---|---|
-| `/maister:mockup-studio --turn "<note>"`, no target | Hands off to the workflow engine: invoke the `maister:workflow-engine` skill with the Skill tool, naming the workflow `builtin:mockup-studio`, with `note` and the flags below as its inputs (`--subdir` is `output_subdir`). The run gets its own task folder under `.maister/tasks/mockup-studio/`, and its node runs this skill in node mode. Relay the engine's start banner |
+| `/dev-flow-lite:mockup-studio --turn "<note>"`, no target | Hands off to the workflow engine: invoke the `dev-flow-lite:workflow-engine` skill with the Skill tool, naming the workflow `builtin:mockup-studio`, with `note` and the flags below as its inputs (`--subdir` is `output_subdir`). The run gets its own task folder under `.maister/tasks/mockup-studio/`, and its node runs this skill in node mode. Relay the engine's start banner |
 | `--turn "<note>" --task=<dir>`, `<dir>` a `mockup-studio` record folder (under `.maister/tasks/mockup-studio/`) | **A recorded turn N+1**: hands off to the workflow engine as the first row does, with `task_path` set to `<dir>`, `output_subdir` to `--subdir` or `analysis/mockups`, the new `note`, `against` set to `--against` when given, else to `latest` in `<dir>/<output_subdir>/versions/index.json` (left out when there is no index yet), and `fidelity` set to `--fidelity` when given, else to the `fidelity` the manifest of that version records (left out when there is no version yet), since a run started with none is given the definition's `sketch`. The run writes its own record folder, state values and `turn-result.json`, exactly as a driver's turn N+1 (*Turn N+1, and the record folder*) |
-| `--turn "<note>" --task=<dir>`, `<dir>` any other workflow's task directory (development, product-design, quick-design's `design/`) | An inline turn on `<dir>/<--subdir, or analysis/mockups>/`, whether or not a version exists there (none means `v001`), with `fidelity` passed only when `--fidelity` is given. No run state, no dashboard, no `turn-result.json`, no INDEX rows: the turn belongs to that workflow's own record |
+| `--turn "<note>" --task=<dir>`, `<dir>` any other workflow's task directory (development) | An inline turn on `<dir>/<--subdir, or analysis/mockups>/`, whether or not a version exists there (none means `v001`), with `fidelity` passed only when `--fidelity` is given. No run state, no dashboard, no `turn-result.json`, no INDEX rows: the turn belongs to that workflow's own record |
 | `--turn "<note>"` from inside a task directory whose `<subdir>/versions/index.json` exists | The same as `--task=<that directory>`: a recorded turn N+1 for a `mockup-studio` record folder, an inline turn for any other |
-| `/maister:mockup-studio "<text>"` | Read as `--turn "<text>"` |
-| `/maister:mockup-studio --ground` | Rebuilds the grounding pack from scratch, whatever its status: it clears the pack's generated files, harvests every value again from the sources and writes each file new, never by editing the old pack's files (`references/grounding-pack.md` § *Building afresh*), and touches no task folder. The build runs in a fresh agent: dispatch the `maister:grounding-pack-builder` agent with the Task tool, with the model and effort `node <plugin root>/skills/workflow-engine/scripts/workflow.mjs dispatch-model --agent=maister:grounding-pack-builder --host=claude` prints, and a prompt that carries only the absolute pack path (`<project root>/<grounding>`), the project root and the plugin root — nothing this session saw of the old pack. This session neither reads nor writes the pack's files itself. From the agent's result it closes with the digest, what was recorded, and the commit note; when the agent reports a failure, the close says the pack may be left cleared or partly built, and is restored from version control or by running `--ground` again. A workflow step that runs it (development's finalization) takes that close as its result and handles the commit itself |
-| `/maister:mockup-studio --capture` | Runs the pictures step (step 7) for one published HTML version, with flags `--task=<dir>`, `--subdir=<rel>`, `--version=<vNNN>` (default: the latest), `--screens=<slug>,<slug>` and `--retake` (with `--screens`, to take the named pictures again whether or not their files are there): the plan call, each picture taken with the session's browser tool, the check call, then the pictures lines of the closing words as its close. It changes no page and no manifest |
-| `/maister:mockup-studio --shell` | Runs the `shell` verb, `turn.mjs shell --task-path=<dir> --subdir=<rel>`, on a folder a turn has published into, with flags `--task=<dir>` and `--subdir=<rel>`: it writes the folder's `viewer-data.js` and `index.html` and no other file, which gives a folder of older versions its shell. The close is "Wrote the shell for `<folder>`: open `<folder>/<subdir>/index.html`." |
-| `/maister:mockup-studio --view` | Starts the local server for the folder, or reuses the one running for it (`references/visual-companion.md`), with flags `--task=<dir>`, `--subdir=<rel>` and `--stop`, and closes with its address; with `--stop`, ends it. The close is "The mockups of `<folder>` are served at `<url>`. The server ends by itself when idle; stop it with `/maister:mockup-studio --view --stop --task=<folder>`." When the folder holds no `index.html` it adds "This folder has no shell yet, so the address opens its latest version; run `/maister:mockup-studio --shell --task=<folder>` to add it." The close of `--view --stop` is "Stopped the local server for `<folder>`." or "No local server was running for `<folder>`." `--view` writes nothing but the server's own pid file |
+| `/dev-flow-lite:mockup-studio "<text>"` | Read as `--turn "<text>"` |
+| `/dev-flow-lite:mockup-studio --ground` | Rebuilds the grounding pack from scratch, whatever its status: it clears the pack's generated files, harvests every value again from the sources and writes each file new, never by editing the old pack's files (`references/grounding-pack.md` § *Building afresh*), and touches no task folder. The build runs in a fresh agent: dispatch the `dev-flow-lite:grounding-pack-builder` agent with the Task tool, with the model and effort `node <plugin root>/skills/workflow-engine/scripts/workflow.mjs dispatch-model --agent=dev-flow-lite:grounding-pack-builder --host=claude` prints, and a prompt that carries only the absolute pack path (`<project root>/<grounding>`), the project root and the plugin root — nothing this session saw of the old pack. This session neither reads nor writes the pack's files itself. From the agent's result it closes with the digest, what was recorded, and the commit note; when the agent reports a failure, the close says the pack may be left cleared or partly built, and is restored from version control or by running `--ground` again. A workflow step that runs it (development's finalization) takes that close as its result and handles the commit itself |
+| `/dev-flow-lite:mockup-studio --capture` | Runs the pictures step (step 7) for one published HTML version, with flags `--task=<dir>`, `--subdir=<rel>`, `--version=<vNNN>` (default: the latest), `--screens=<slug>,<slug>` and `--retake` (with `--screens`, to take the named pictures again whether or not their files are there): the plan call, each picture taken with the session's browser tool, the check call, then the pictures lines of the closing words as its close. It changes no page and no manifest |
+| `/dev-flow-lite:mockup-studio --shell` | Runs the `shell` verb, `turn.mjs shell --task-path=<dir> --subdir=<rel>`, on a folder a turn has published into, with flags `--task=<dir>` and `--subdir=<rel>`: it writes the folder's `viewer-data.js` and `index.html` and no other file, which gives a folder of older versions its shell. The close is "Wrote the shell for `<folder>`: open `<folder>/<subdir>/index.html`." |
+| `/dev-flow-lite:mockup-studio --view` | Starts the local server for the folder, or reuses the one running for it (`references/visual-companion.md`), with flags `--task=<dir>`, `--subdir=<rel>` and `--stop`, and closes with its address; with `--stop`, ends it. The close is "The mockups of `<folder>` are served at `<url>`. The server ends by itself when idle; stop it with `/dev-flow-lite:mockup-studio --view --stop --task=<folder>`." When the folder holds no `index.html` it adds "This folder has no shell yet, so the address opens its latest version; run `/dev-flow-lite:mockup-studio --shell --task=<folder>` to add it." The close of `--view --stop` is "Stopped the local server for `<folder>`." or "No local server was running for `<folder>`." `--view` writes nothing but the server's own pid file |
 
 The flags of `--turn` are `--format` (`html`, `ascii` or `scope`), `--fidelity`, `--scope`, `--against`, `--context` (a folder of source material, the `context` input), `--subdir` and `--task`. Any other
 flag is named as not taken, in one line, and the turn runs without it. Each other entry takes the flags in its row and names any other flag as not taken. A call with no note and no `--ground`, `--capture`, `--shell` or `--view` draws nothing: say a note is needed and show the command.
@@ -462,7 +462,7 @@ the notes, and only then the page to open, by its path from the project root:
 `versions/vNNN/index.html` under the folder (for ASCII, `ascii-mockups.md`; for a written scope made
 without Node, `scope.md`). The folder is never what the message opens with: the workflow engine's
 `references/node-summaries.md` § *In the reader's words* holds the rule. It ends with the exact next
-command, `/maister:mockup-studio --turn "<note>" --task=<folder>`, with `<folder>` the task folder
+command, `/dev-flow-lite:mockup-studio --turn "<note>" --task=<folder>`, with `<folder>` the task folder
 relative to the project root and `--subdir=<output_subdir>` added when it is not
 `analysis/mockups` — because a bare second `--turn` from the project root starts a new run at
 `v001`. When `<folder>` is a `mockup-studio` record folder, that command records the next turn

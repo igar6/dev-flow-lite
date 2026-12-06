@@ -128,10 +128,9 @@ const REVIEWER_FILE = /^([a-z0-9]+(?:-[a-z0-9]+)*)-findings\.json$/;
 /**
  * The stems of the finding-brief lists that sit in the same folder: findings
  * files of another schema, each a node's questions rather than a reviewer's
- * findings — the verifier's, the spec audit's and migration's issue
- * resolution. They are skipped without a word.
+ * findings — the verifier's and the spec audit's. They are skipped without a word.
  */
-const NOT_REVIEWERS = new Set(['verification', 'spec-audit', 'issue-resolution']);
+const NOT_REVIEWERS = new Set(['verification', 'spec-audit']);
 
 /** How far apart two findings' lines may lie and still be one defect. */
 const NEAR_LINES = 10;

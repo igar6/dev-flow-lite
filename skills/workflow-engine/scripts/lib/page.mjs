@@ -20,7 +20,9 @@
  * document's first heading); the line naming the phase that wrote it and when,
  * in UTC; the summary card (TL;DR, Key Decisions, Open Questions / Risks); the
  * count tiles; the contents, beside the text and as a closed fold above it on
- * a narrow screen; the sections as written; the foot naming the markdown.
+ * a narrow screen; a template's views; every other section as written, inside
+ * one closed "Details" fold, so the page opens on what a reader must know and
+ * the rest is one click away; the foot naming the markdown.
  *
  * A page is complete with no script: light, no bar, every fold a `<details>`,
  * only in-page anchors as links. Its one `<style>` holds `family.css` whole
@@ -140,7 +142,7 @@ export function drawPage({ file, markdown, run = null, template = null }) {
   if (tiles) parts.push(tiles);
   if (composed) parts.push(...composed.views);
   if (preamble.length && !(composed && composed.preamble === false)) parts.push(blocksHtml(preamble, options));
-  for (const section of shown) parts.push(blocksHtml([section.heading, ...section.blocks], options));
+  if (shown.length) parts.push(detailsFold(shown, options, summary.length > 0 || Boolean(composed)));
 
   const foot = `<footer class="fs-foot t-meta">Source: <span class="fam-link" data-kind="source" data-href="${escapeHtml(base)}"><code>${escapeHtml(base)}</code></span></footer>`;
   const main = `<main class="doc-main">\n<div class="pad doc-flow">\n${parts.join('\n')}\n</div>\n${foot}\n</main>`;
@@ -266,6 +268,24 @@ function summaryCard(summary, options) {
     return `${heading}\n${blocksHtml(section.blocks, options)}`;
   });
   return `<section class="card flat fs-sum">\n${parts.join('\n')}\n</section>`;
+}
+
+/**
+ * The sections as written. Behind one closed fold when something key stands
+ * above them — the summary card or a template's views — so the page reads in a
+ * minute; open when they are all the page has. A contents link into the fold
+ * opens it (`family.js`, `foldsForAnchors`), and printing opens every fold.
+ */
+function detailsFold(shown, options, folded) {
+  const text = shown.map(section => blocksHtml([section.heading, ...section.blocks], options)).join('\n');
+  if (!folded) return text;
+  const count = shown.length === 1 ? '1 section' : `${shown.length} sections`;
+  return `<details class="fs-details">
+<summary class="fold"><span class="caret">▸</span><span class="doc-w">Details</span><span class="end">${count}</span></summary>
+<div class="foldbody">
+${text}
+</div>
+</details>`;
 }
 
 function tilesOf({ sections, decisions, risks }) {

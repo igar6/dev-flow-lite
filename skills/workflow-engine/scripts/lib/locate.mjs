@@ -14,20 +14,17 @@
  * What it prints is what the caller needs next and nothing it would have to
  * derive: the `--definition` and `--overlay` values `validate` and `resolve`
  * take, the inputs the definition declares (so a caller asks only for what is
- * missing), the nodes that dispatch into a member repository (which make the
- * definition a chain), the HTML companions its nodes owe, the kind each gate is
+ * missing), the HTML companions its nodes owe, the kind each gate is
  * declared as, whether it declares
  * that it changes code, and a title and a
  * summary, so a router can say what the workflow is for. The summary is the definition's own `description:` when it
  * has one and the companion's opening paragraph otherwise; the title is the
  * companion's H1, and a workflow without one is labelled by its name.
  *
- * The dispatching nodes are read off the graph a run would freeze, not off the
- * base file: an overlay or a profile can add a node that carries `dir:`, or
- * disable one, and a chain judged by its base alone would be started from the
- * terminal the moment an overlay made it one. So the lookup folds its own
- * overlay, then any the caller will add, then the profile, exactly in the
- * order the freeze applies them.
+ * The companions and gate kinds are read off the graph a run would freeze, not
+ * off the base file: an overlay or a profile can add a node or disable one. So
+ * the lookup folds its own overlay, then any the caller will add, then the
+ * profile, exactly in the order the freeze applies them.
  *
  * Without a name it lists the project's own workflows: every top-level
  * definition in `.maister/workflows/` that is not an overlay and not named
@@ -169,11 +166,6 @@ function one(name, root, { overlays: extra = [], profile = null } = {}) {
     title: described.title,
     summary: described.summary,
     inputs: isMap(read.doc.inputs) ? read.doc.inputs : {},
-    // A fold that finds anything wrong — an undeclared profile, an overlay
-    // naming a node the base lacks — answers the base unchanged, so the
-    // dispatching nodes are then the base's own. The caller's next step is
-    // `validate` over the same overlays and profile, which refuses the run.
-    dispatches: dispatchesOf(foldDefinition({ definition: read, overlays: layers, profile })),
     // Which markdown artifacts owe an HTML page, merged over the same layers
     // and profile, so an author sees what a run of this name will be held to.
     html_companions: companionsFor({ definition: read, overlays: layers, profile }),
@@ -202,7 +194,6 @@ function list(root) {
       definition: shown(file, root),
       title: described.title,
       summary: described.summary,
-      chain: read.doc ? dispatchesOf(read.doc).length > 0 : false,
       changes_code: changesCodeOf({ definition: read }),
       error: error || null,
     });
@@ -221,12 +212,6 @@ function nameMismatch(doc, name, file, root) {
   const declared = typeof doc?.name === 'string' ? `declares name: ${doc.name}` : 'declares no name';
   return `${shown(file, root)} is found by the name "${name}" but ${declared}; a workflow is run by its file's name `
     + 'and recorded under the name it declares, so rename the file or the name: key until they agree';
-}
-
-/** The ids of the nodes that carry `dir:`, which hand work to a member repository. */
-function dispatchesOf(doc) {
-  const nodes = isMap(doc.nodes) ? doc.nodes : {};
-  return Object.keys(nodes).filter(id => isMap(nodes[id]) && Object.hasOwn(nodes[id], 'dir')).sort();
 }
 
 /**

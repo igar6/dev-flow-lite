@@ -19,7 +19,7 @@
  * on one line the driver reads (`waiting:`, `started:`, `stopped:` or the
  * writer's `next:` line), after which the entry point prints the walk
  * `write-state --next` prints — of the parent after a `next:` line, of the
- * child after a terminal driver's `started:` line. It never runs a node of
+ * child after a `started:` line. It never runs a node of
  * another scheme, asks a gate or writes a gate request.
  *
  * Whatever the named node's status, it continues from disk: a `waiting` node is
@@ -30,7 +30,7 @@
  * Refusals, as `{ok: false, code, message}`, nothing written by the refused
  * step: `subrun-path-state-unreadable`, `subrun-path-not-a-run`,
  * `subrun-path-unknown-node`, `subrun-path-not-a-subrun`, the sub-run codes
- * `subrun-on-dir-node`, `subrun-recursion`, `subrun-target-unresolved`,
+ * `subrun-recursion`, `subrun-target-unresolved`,
  * `subrun-child-foreign`, `subrun-state-missing`, `subrun-graph-drifted`,
  * `subrun-input-missing`, `subrun-input-unknown` and `subrun-output-unmatched`,
  * `subrun-path-definition-unread`, `state-freeze-unproven` for a child
@@ -52,7 +52,6 @@ import { runHost } from './brief.mjs';
 import { isNewerVersion, readDefinition } from './definition.mjs';
 import { locate } from './locate.mjs';
 import { titleOf } from './display.mjs';
-import { isTerminalDriver } from './driver.mjs';
 import { HELD_APPROVAL, frozenIds } from './question-triage.mjs';
 
 /** The child statuses a parent adopts; any other leaves the node waiting. */
@@ -71,7 +70,7 @@ const UNSETTLED = 'the hand-off walk did not settle within its step budget; noth
  * separate writes. Returns `{ok: true, writes, warnings, line}` or
  * `{ok: true, writes, warnings, next}` — `next` as the state writer's `next:`
  * line takes it — or `{ok: false, code, message, writes, warnings}`. A
- * `started:` line under a terminal driver also carries `child`, the child's
+ * `started:` line also carries `child`, the child's
  * state file, whose first step this session runs next.
  */
 export function subrunHandoff({ state, node, at = null }) {
@@ -85,9 +84,6 @@ export function subrunHandoff({ state, node, at = null }) {
   const entry = isPlainObject(recorded[node]) ? recorded[node] : {};
   if (entry.kind !== 'workflow') {
     return refused('subrun-path-not-a-subrun', `${node} is a ${entry.kind ?? 'node'} step, not a workflow: node, so it adopts and starts no child run. Run node-brief for it.`, run);
-  }
-  if (typeof entry.dir === 'string' && entry.dir !== '') {
-    return refused(SUBRUN_REFUSAL.onDirNode, `${node} carries dir: and dispatches into that directory; its outcome is the dispatch's close-out, never a hand-off.`, run);
   }
   return handle(run, node, doc, frozenIds(recorded).length * STEP_LIMIT + 1);
 }
@@ -125,11 +121,7 @@ function adopt(run, node, doc, budget) {
       + 'Nothing was written: the node adopts only the child it started.', run);
   }
   const childStatus = child.state.task?.status;
-  const pending = child.state.orchestrator?.gate_pending;
-  // A10: a gate the child raised before the daemon gave it a session holds
-  // every write back, so the child is not done whatever its status says.
-  const unsessioned = isPlainObject(pending) && !child.state.orchestrator?.driver?.session;
-  if (!ENDED.has(childStatus) || unsessioned) return done(run, { line: `waiting: ${node} run=${runId} — the sub-run has not ended; nothing was written` });
+  if (!ENDED.has(childStatus)) return done(run, { line: `waiting: ${node} run=${runId} — the sub-run has not ended; nothing was written` });
 
   const proof = provenGraph(child.state.workflow, child.dir);
   if (!proof.graph) {
@@ -273,8 +265,7 @@ function start(run, node, doc, { begun }) {
     // The writer records the status a freeze starts a run with.
     const task = { title: titleOf(current.display?.titles, node) };
     if (typeof doc.task?.description === 'string' && doc.task.description !== '') task.description = doc.task.description;
-    const parentDriver = doc.orchestrator?.driver;
-    const driver = isTerminalDriver(doc) ? { kind: 'terminal' } : { kind: parentDriver.kind, cwd: root };
+    const driver = { kind: 'terminal' };
     const freeze = {
       task,
       // The lookup's spellings, as `locate` prints them and a driver passes them on.
@@ -286,8 +277,8 @@ function start(run, node, doc, { begun }) {
   }
   const linked = write(run, run.state, { nodes: { [node]: { status: 'waiting', values: { task_path: where.task_path, run_id: where.run_id } } } }, `W3 linking ${node}`);
   if (linked.refusal) return linked.refusal;
-  // Under a terminal driver the child runs in this session, so its first step is briefed next.
-  return done(run, { line: `started: ${node} run=${where.run_id} — the sub-run is frozen and linked`, ...(isTerminalDriver(doc) ? { child: childState } : {}) });
+  // The child runs in this session, so its first step is briefed next.
+  return done(run, { line: `started: ${node} run=${where.run_id} — the sub-run is frozen and linked`, child: childState });
 }
 
 /**

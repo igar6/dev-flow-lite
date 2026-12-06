@@ -1,7 +1,7 @@
 # Visual companion
 
 The companion is the studio's local server: a small read-only server over one mockups folder. A turn
-starts it for its look or its pictures; a person starts it with `/maister:mockup-studio --view`, to open the folder's shell at an address that
+starts it for its look or its pictures; a person starts it with `/dev-flow-lite:mockup-studio --view`, to open the folder's shell at an address that
 updates as turns publish. It renders nothing and takes no input: every page, picture, manifest and
 the shell itself was already written by `finish`, `capture` or the `shell` verb. A person reviews a
 version in the shell, which the gallery page of a published version hands over to. Nothing waits on

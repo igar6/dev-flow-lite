@@ -132,7 +132,7 @@ what consolidation returned to `standard-candidates.json` in the task directory,
 the project's candidate store with
 `node <plugin root>/skills/standards-update/scripts/candidates.mjs file --run=<task dir>` from the
 project root, relays the candidate lines its wrap-up carries (*The close*), and names
-`/maister:standards-update` once under **Next**. Run with no argument, standards-update
+`/dev-flow-lite:standards-update` once under **Next**. Run with no argument, standards-update
 offers that run's candidates in the same session, and in a fresh one the most recent run that
 still has something to apply — its own candidates and the open ones it attached to; a closed
 candidate (*Closing a candidate*) is never offered again.

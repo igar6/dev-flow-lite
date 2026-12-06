@@ -19,8 +19,8 @@
  * **Write-strict**. The output is exactly one statement —
  * `window.MAISTER_DATA = <strict JSON>;` — with double-quoted keys, no banner
  * comment, no trailing content and one trailing newline. A viewer that has to
- * tolerate a second shape is a viewer with a parser in it, and the two dashboard
- * readers (the shipped `dashboard.html` and the cockpit) both poll this file on a
+ * tolerate a second shape is a viewer with a parser in it, and the shipped
+ * `dashboard.html` polls this file on a
  * timer. Absence is never an error: a field whose source is missing takes its
  * default — `null`, `[]` or `{}` — and the projection still publishes.
  *
@@ -70,16 +70,15 @@ export { ICON_HINTS } from './display.mjs';
 /**
  * The executor node ids to fall back on when the definition cannot be read.
  *
- * The ids of the three shipped executor nodes (`development.yml` and
- * `performance.yml` name it `implementation`, `migration.yml` names it
- * `execution`; `research.yml` has none). **This is the fallback and never the
+ * The id of the shipped executor node (`development.yml` names it
+ * `implementation`). **This is the fallback and never the
  * primary route**, because a frozen list silently excludes every ejected or
  * workspace definition whose executor node is named otherwise — and state alone
  * cannot supply the id, since `NODE_KEYS` does not keep `uses`. So the id is
  * derived from the definition in hand wherever the definition can be read, and
  * this list only covers the case where it cannot.
  */
-export const EXECUTOR_FALLBACK = ['implementation', 'execution'];
+export const EXECUTOR_FALLBACK = ['implementation'];
 
 /** The target whose `uses` marks the node that runs the implementation plan. */
 const EXECUTOR_USES = 'skill:implementation-plan-executor';
@@ -165,10 +164,9 @@ const ID_SEVERITY = /^([A-Za-z]+)\s*(?:\(([^)]*)\))?:\s+(.+)$/s;
  */
 const ID_LETTER_SEVERITY = { C: 'critical', W: 'warning', I: 'info' };
 
-/** The two characteristic maps, in the order the projection prefers them. */
+/** The characteristic map the projection reads. */
 const CHARACTERISTIC_KEYS = [
   ['task_context', 'task_characteristics'],
-  ['design_context', 'design_characteristics'],
 ];
 
 // ---------------------------------------------------------------------------
@@ -192,7 +190,7 @@ const CHARACTERISTIC_KEYS = [
  * `waiting` the checkpoint that waits, given only where its panel was published.
  *
  * `generated` is the **first** top-level key: that is what hand-written files
- * already carried, and the cockpit
+ * already carried, and a reader
  * lints `/generated` for a midnight value, so the caller's `now` is a measured
  * stamp rather than a formatted date.
  */
@@ -289,11 +287,7 @@ function typeOf(taskPath, name) {
 }
 
 /**
- * `task_context.task_characteristics`, else `design_context.design_characteristics`.
- *
- * **Never merged.** The two belong to different workflows and a run carries one
- * context block, so a merge could only ever combine one run's characteristics
- * with another's leftovers.
+ * `task_context.task_characteristics`, else an empty map.
  */
 function characteristicsOf(state) {
   for (const [block, key] of CHARACTERISTIC_KEYS) {
@@ -319,8 +313,7 @@ function phasesOf(state, icons, titles, labels, gates, progress, declared, verif
   const delegation = delegationOf(state);
   const summaries = summarySources(state);
   const nodeSummaries = isPlainObject(state.node_summaries) ? state.node_summaries : {};
-  const named = namesPeople(state);
-  const approvers = approversOf(state, named);
+  const approvers = approversOf(state);
 
   return frozenIds(nodes).map(id => {
     const node = isPlainObject(nodes[id]) ? nodes[id] : {};
@@ -365,7 +358,7 @@ function phasesOf(state, icons, titles, labels, gates, progress, declared, verif
     const decisions = list(summary.decisions);
     phase.decisions = decisions.map(entry => {
       const read = decisionOf(entry, option => optionLabelOf(labels, id, option));
-      const decision = withApproval(named ? read : unnamed(read), id, approvers);
+      const decision = withApproval(unnamed(read), id, approvers);
       return decision && items.isEarlierAnswer(entry, decisions) ? { ...decision, earlier: true } : decision;
     }).filter((d) => d !== null);
     // A later item names the step that settles it by its title too.
@@ -520,28 +513,11 @@ export function artifactOf(entry) {
 }
 
 /**
- * The driver kinds whose dashboards may name a person: a driven run, where
- * several people answer and the name says which one.
- */
-const NAMING_DRIVERS = new Set(['cockpit', 'dispatch']);
-
-/**
- * Whether the projection names the people who answered: only in a driven run
- * (`orchestrator.driver.kind` one of NAMING_DRIVERS). A run answered at its own
- * terminal has one person, the reader, so the viewer says "You" — and a
- * dashboard shared or captured never carries the machine's user name. State
- * keeps `answered_by` as recorded either way.
- */
-function namesPeople(state) {
-  const orchestrator = isPlainObject(state.orchestrator) ? state.orchestrator : {};
-  const driver = isPlainObject(orchestrator.driver) ? orchestrator.driver : {};
-  return NAMING_DRIVERS.has(driver.kind);
-}
-
-/**
  * A projected decision with the person it names left out — `answered_by`,
- * `on_behalf_of` and an `actor` of kind `person` — for a run that names
- * nobody (`namesPeople`). A host's actor is kept: it names the host, not a
+ * `on_behalf_of` and an `actor` of kind `person`. The dashboard never names
+ * who answered: a run answered at its own terminal has one person, the reader,
+ * so the viewer says "You" — and a dashboard shared or captured never carries
+ * the machine's user name. State keeps `answered_by` as recorded. A host's actor is kept: it names the host, not a
  * person. Anything not a map passes unchanged.
  */
 function unnamed(decision) {
@@ -554,24 +530,13 @@ function unnamed(decision) {
 /**
  * Who approved each held choice the run's approvals match, keyed by owning
  * node, question id and attempt (1 when absent) — the matching a checkpoint
- * applies (`approvalKey`) — to `{by}`: the approval's `answered_by`, else
- * `operator`, with the approval's `on_behalf_of` beside it when a relaying
- * side named the person. The first approval recorded for a key names the
- * approver. In a run that names nobody (`named` false) every approver is
- * `operator`, with no `on_behalf_of`.
+ * applies (`approvalKey`) — to `{by: operator}`: the dashboard names nobody.
  */
-function approversOf(state, named = true) {
+function approversOf(state) {
   const approvers = new Map();
   for (const { node, item } of approvalsOf(state)) {
     const key = approvalKey(node, item);
-    if (approvers.has(key)) continue;
-    if (!named) {
-      approvers.set(key, { by: 'operator' });
-      continue;
-    }
-    const by = typeof item.answered_by === 'string' && item.answered_by.trim() !== '' ? item.answered_by.trim() : 'operator';
-    const behalf = typeof item.on_behalf_of === 'string' && item.on_behalf_of.trim() !== '' ? item.on_behalf_of.trim() : null;
-    approvers.set(key, behalf === null ? { by } : { by, on_behalf_of: behalf });
+    if (!approvers.has(key)) approvers.set(key, { by: 'operator' });
   }
   return approvers;
 }
@@ -776,7 +741,7 @@ const WAVE_HEADING = group => new RegExp(`^##\\s.*\\bGroup ${group} (?:Complete|
 /**
  * A work-log entry announcing a reverted group, with its reason.
  *
- * Matches `## 2026-09-20 15:10 - Group 4 Reverted (wave 3): migration left the
+ * Matches `## 2026-09-20 15:10 - Group 4 Reverted (wave 3): the change left the
  * schema half-applied` — the entry the executor skill writes from its
  * "Rollback changes" recovery option. The reason is required here: an entry
  * with no reason is prose about a revert rather than the record of one.

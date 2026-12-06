@@ -4,8 +4,7 @@
  * defines, before anything approves it.
  *
  * Why this module exists. A design step wrote the scope with its `members` and
- * `out_of_scope` as maps keyed by member name — the shape of the workspace
- * manifest it took the names from — and nothing read the file until whatever
+ * `out_of_scope` as maps keyed by member name, and nothing read the file until whatever
  * plans the delivery refused it, after the person had approved it. The shape
  * is fixed and small, so the engine checks it itself: when the step that
  * declares the file closes (`write-state`), and again when its gate is briefed
@@ -14,11 +13,9 @@
  *
  * What it checks, each problem one line naming the key and what to write
  * instead: the version, the list forms, the required keys, one-line strings,
- * no name twice, `depends_on` naming only other in-scope members and no cycle,
- * and — in a workspace, whose root holds `.maister/umbrella.yml` — every member
- * the manifest declares appearing exactly once, under its manifest name. A key
- * the shape does not name is not refused, so a file written to the shape by an
- * earlier version still passes; a manifest that does not read judges nothing.
+ * no name twice, and `depends_on` naming only other in-scope members and no
+ * cycle. A key the shape does not name is not refused, so a file written to
+ * the shape by an earlier version still passes.
  * Which nodes are held to it, and when a missing file is sanctioned, is
  * `heldScopePath`'s to say.
  *
@@ -41,9 +38,6 @@ export const DELIVERY_SCOPE_KEY = 'delivery_scope';
 /** The refusal code every problem line opens with. */
 export const DELIVERY_SCOPE_CODE = 'delivery-scope-invalid';
 
-/** The workspace manifest, under the project root. */
-const MANIFEST = ['.maister', 'umbrella.yml'];
-
 const MEMBER_FORM = '{name, title, statement, depends_on}';
 
 /** The length a title is written to. Guidance: a longer one is noted, never refused. */
@@ -52,10 +46,9 @@ const OUT_FORM = '{name, reason}';
 
 /**
  * The problems with the scope at `file`, one line each and without the code,
- * or an empty list when it holds the shape. `projectRoot` is where the
- * workspace manifest is looked for; null looks nowhere.
+ * or an empty list when it holds the shape.
  */
-export function scopeProblems({ file, projectRoot = null }) {
+export function scopeProblems({ file }) {
   let text;
   try {
     text = fs.readFileSync(file, 'utf8');
@@ -140,20 +133,6 @@ export function scopeProblems({ file, projectRoot = null }) {
   }
   const cycle = cycleOf(inScope);
   if (cycle !== null) problems.push(`depends_on goes round in a cycle, ${cycle.join(' → ')}; drop one of those dependencies so the work has an order`);
-
-  // Membership is judged only once both lists read as lists: a list the file
-  // spelled as a map holds names this check cannot place, and its own line
-  // already says what to write.
-  const manifest = members === null || outOfScope === null ? null : manifestMembers(projectRoot);
-  if (manifest !== null) {
-    for (const name of manifest) {
-      if (!seen.has(name)) problems.push(`${name} is a workspace member listed nowhere; add it to members, or to out_of_scope with a reason`);
-    }
-    const declared = new Set(manifest);
-    for (const name of seen.keys()) {
-      if (!declared.has(name)) problems.push(`${name} is not a member the workspace manifest declares; use the manifest's member names, spelled exactly`);
-    }
-  }
   return problems;
 }
 
@@ -281,20 +260,6 @@ function cycleOf(inScope) {
     if (found) return found;
   }
   return null;
-}
-
-/** The member names the workspace manifest under `projectRoot` declares, or null when there is none to read. */
-function manifestMembers(projectRoot) {
-  if (typeof projectRoot !== 'string' || projectRoot === '') return null;
-  const file = path.join(projectRoot, ...MANIFEST);
-  let text;
-  try {
-    text = fs.readFileSync(file, 'utf8');
-  } catch {
-    return null;
-  }
-  const { doc } = parseDefinition(text, file);
-  return isMap(doc) && isMap(doc.members) ? Object.keys(doc.members) : null;
 }
 
 function isMap(value) {

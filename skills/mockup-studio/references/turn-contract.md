@@ -58,7 +58,7 @@ no script; the publish rewrites it with one.
 opens `versions/vNNN/index.html` as a file in the default browser — a written version too, which has
 one — unless the run's driver rules it
 out. The run's state is `orchestrator-state.yml` beside `--record`, else in the task path. No state
-file is no run, which opens; a driver absent or `terminal` opens; a cockpit, a dispatch, any other
+file is no run, which opens; a driver absent or `terminal` opens; any other
 kind or a state that cannot be read opens nothing. `--preview` and ASCII never open. No file records
 it, and a failed open changes neither the result nor the exit code.
 
@@ -305,8 +305,8 @@ path writes none, and neither does a written turn: an ASCII version carries its 
 changed, notes, degraded?, format, fidelity, task_path, output_subdir, gallery}`: `screens` and
 `changed` slug lists, `task_path` the target relative to the project root, `gallery` the version's
 `index.html` relative to `task_path`, null for ASCII. For a written version `screens` is `[]`,
-`changed` holds section slugs and `fidelity` is `sketch`. It is the turn's return value, and what a
-driver reads beside the node's values.
+`changed` holds section slugs and `fidelity` is `sketch`. It is the turn's return value, and what the
+engine reads beside the node's values.
 
 **The node's values**, printed by `finish` as `values` — `version`, `against`, `screens` and
 `changed` comma-joined, `degraded` a boolean, `notes_count` a decimal string, `format`, `fidelity` —

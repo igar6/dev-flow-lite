@@ -238,7 +238,7 @@ The scripts return codes only; the turn writes the sentences into `.turn.json`'s
 
 - after building a missing pack: "Built the grounding pack at `<path>`; commit it so later turns and
   machines reuse it."
-- with a stale pack: "The grounding pack is stale (<reasons>); run /maister:mockup-studio --ground to
+- with a stale pack: "The grounding pack is stale (<reasons>); run /dev-flow-lite:mockup-studio --ground to
   refresh it." — the reasons in words: which sources changed or went, or that the pack's schema is
   older than the plugin's;
 - after rebuilding a pack stale for the turn's screens: "Rebuilt the grounding pack at `<path>`,

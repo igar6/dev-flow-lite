@@ -5,21 +5,9 @@
  * workflow's own command, each given a directory — and every one of them has to
  * answer the same question before anything runs: was this directory written by
  * the engine? A directory whose state carries a `workflow:` block holds a
- * frozen graph and resumes from it. One without the block was written by the
- * 2.x plugin, which kept state by hand: there is no graph to resume and no
- * second interpreter to hand it to, so it is refused, with the one message
- * that says where it can be finished. The message lives here, once, so every route prints the same words.
- *
- * The refusal cannot name the version that wrote the directory: 2.x state never
- * recorded one, so the directory is told apart by its shape alone. Every
- * workflow runs on this engine, so the rule has no exception by workflow: a
- * directory under any type folder that carries no `workflow:` block is a 2.x
- * one. No message here spells a command's namespaced name: this file ships to
- * every host unchanged, and each host names the plugin's commands its own way.
- * The install line it gives is the one for the host this copy ships in, told
- * apart by `SHIPPED_HOST`, which the build records in `lib/host.mjs`: the plugin
- * carries the same name on every host, and the Copilot CLI copy installs from
- * Copilot's shell commands rather than Claude Code's slash commands.
+ * frozen graph and resumes from it. One without the block was started by an
+ * older plugin: there is no graph to resume, so it is refused with one plain
+ * line. The message lives here, once, so every route prints the same words.
  *
  * A run waiting on a gate is also told what is on disk for that gate, because a
  * session given no stamped line reports where the run stands and may have nothing
@@ -49,13 +37,11 @@ import { parse, isPlainObject } from './state-read.mjs';
 import { TIMESTAMP, dashboardUrl, htmlOutput, legacyMirrorWarning, projectRootOf, projectRun, refreshViewer } from './state.mjs';
 import { drawRunPages } from './pages.mjs';
 import { stamp } from '../../../../lib/canonical.mjs';
-import { SHIPPED_HOST } from '../../../../lib/host.mjs';
 import { isSetAside, runFolders } from '../../../../lib/run-dirs.mjs';
 import { forgetConventionsShown, publishPointer } from './display-files.mjs';
 import { openRevision } from './revise.mjs';
 import { dueNext, reread } from './gate-brief.mjs';
 import { titleOf } from './display.mjs';
-import { isTerminalDriver } from './driver.mjs';
 import { frozenIds } from './question-triage.mjs';
 import { fileURLToPath } from 'node:url';
 
@@ -66,10 +52,6 @@ const ENGINE = fileURLToPath(new URL('../workflow.mjs', import.meta.url));
 const ENDED = new Set(['completed', 'skipped', 'failed', 'stopped']);
 export const RUN_ENDED = new Set(['completed', 'failed', 'stopped']);
 
-/** The two sections a driven resume prints in one call. */
-export const DRIVEN_SECTION_CALL = 'reference --at="references/gates.md § Driver-suspended mode — the write order" '
-  + '--at="references/gates.md § Driver-suspended mode — resume"';
-
 /** A path as a shell reads it: bare, or in single quotes when it holds whitespace. */
 function quoted(file) {
   return /\s/.test(file) ? `'${file.replace(/'/g, "'\\''")}'` : file;
@@ -77,16 +59,15 @@ function quoted(file) {
 
 /**
  * What a resume briefs next, in the order the spec's table lists: `{step, step_title,
- * step_call, section_call}`, each null when nothing is named. Reads the state and the
+ * step_call}`, each null when nothing is named. Reads the state and the
  * definition only; a due node's guard is not read.
  */
 function stepOf({ doc, dir, state, gate, revision }) {
   const none = { step: null, step_title: null, step_call: null };
   const task = isPlainObject(doc.task) ? doc.task : {};
-  if (RUN_ENDED.has(task.status)) return { ...none, section_call: null };
-  if (gate) return { ...none, section_call: null };
-  const section_call = isTerminalDriver(doc) ? null : `node ${quoted(ENGINE)} ${DRIVEN_SECTION_CALL}`;
-  if (revision && revision.applied === false) return { ...none, section_call };
+  if (RUN_ENDED.has(task.status)) return none;
+  if (gate) return none;
+  if (revision && revision.applied === false) return none;
   const workflow = isPlainObject(doc.workflow) ? doc.workflow : {};
   const recorded = isPlainObject(workflow.nodes) ? workflow.nodes : {};
   const entry = id => (isPlainObject(recorded[id]) ? recorded[id] : {});
@@ -96,24 +77,14 @@ function stepOf({ doc, dir, state, gate, revision }) {
   });
   const subrun = started.find(id => entry(id).kind === 'workflow');
   const id = subrun ?? started[0] ?? dueNext({ doc, runDir: dir })?.id ?? null;
-  if (id === null) return { ...none, section_call };
+  if (id === null) return none;
   const verb = subrun === id ? 'subrun-handoff' : 'node-brief';
   return {
     step: id,
     step_title: titleOf(reread(doc, workflow, dir).display.titles, id),
     step_call: `node ${quoted(ENGINE)} ${verb} --state=${quoted(path.resolve(state))} --node=${id}`,
-    section_call,
   };
 }
-
-/** The 2.x line's install commands, per host. */
-const INSTALL_2X = {
-  claude: '`/plugin marketplace add SkillPanel/maister#release/2.x`, then `/plugin install maister@maister-plugins-2x` '
-    + '(uninstall any other maister channel first, for example `/plugin uninstall maister@maister-plugins`). ',
-  copilot: '`copilot plugin marketplace add SkillPanel/maister#release/2.x`, then '
-    + '`copilot plugin install maister-copilot@maister-plugins-2x` (uninstall any other maister channel first, '
-    + 'for example `copilot plugin uninstall maister@maister-plugins`). ',
-};
 
 /** The oldest Node.js major release the engine runs on. */
 export const NODE_MAJOR = 20;
@@ -124,7 +95,7 @@ export const NODE_UNAVAILABLE = 'RUN-FAILED: node-unavailable';
 /**
  * Whether the Node.js running the engine is too old for it: null when it is
  * `NODE_MAJOR` or newer, else `{marker, message}` — the marker for stdout and
- * the message, with the 2.x line's install commands for this host, for stderr.
+ * the message for stderr.
  * `locate` and `resume-check`, the first verbs a start and a resume run, print
  * it in place of their result and exit 1, before anything is read or written.
  * It is a marker and not a refusal: the run never began, so there is no code
@@ -141,26 +112,14 @@ export function nodeUnavailable(version = process.versions.node) {
     marker: NODE_UNAVAILABLE,
     message: [
       `This workflow needs Node.js ${NODE_MAJOR} or newer, and this is Node.js ${String(version).replace(/^v/, '')}. `,
-      `Nothing was written. Install Node.js ${NODE_MAJOR} or newer and run the command again; an install that cannot run it `,
-      'stays on the 2.x line: ',
-      (INSTALL_2X[SHIPPED_HOST] ?? INSTALL_2X.claude).trimEnd(),
+      `Nothing was written. Install Node.js ${NODE_MAJOR} or newer and run the command again.`,
     ].join(''),
   };
 }
 
-/**
- * What an operator reads when a 2.x directory is offered for resume, with the
- * install line for the host this copy ships for.
- */
+/** What an operator reads when a directory with no workflow block is offered for resume. */
 export function writtenBy2x() {
-  return [
-    'This task was started on the maister 2.x plugin — its `orchestrator-state.yml` has no `workflow:` block — ',
-    'and maister 3.0 does not resume it. Nothing in the directory was changed, and its artifacts are still ',
-    'readable in place. To finish it, install the 2.x line and resume it there: ',
-    INSTALL_2X[SHIPPED_HOST] ?? INSTALL_2X.claude,
-    'To start the work over on 3.0, run the command again without a task path; a development, research or product design run ',
-    'started with `--context=<this task directory>` reads this task\'s files as background.',
-  ].join('');
+  return 'This task was started by an older plugin and cannot be resumed. Nothing in the directory was changed.';
 }
 
 /**
@@ -231,7 +190,7 @@ export function resumeCheck({ state }) {
       ? [`run gate-revise --node=${revision.gate} --option=${revision.option} with the note before anything else`] : []),
     ...(dashboard === null || dashboard === undefined ? [] : [`show Dashboard: ${dashboard} once; run no opener`]),
     ...(redrawn === null ? [] : [`show ${redrawn} once`]),
-    gate ? 'a gate is pending: take the first line through references/gates.md § Driver-suspended mode — resume'
+    gate ? `a gate is pending: ask ${gate.node ?? 'it'} again from its gate-brief and record the answer`
       : 'resume the ready set from the frozen graph; a node update goes under the patch\'s top-level nodes, never under workflow',
   ].join('; ');
   return {
@@ -466,7 +425,7 @@ function whyUnusable(answer, askedAt) {
  * run moved to another machine no longer has. The root is the one the freeze
  * took (`projectRootOf`): the folder holding the `.maister/` the run sits in,
  * whichever run folder that is, with the run's parent link for a child placed
- * outside any. The umbrella's run listing reports the same root through the facade.
+ * outside any.
  */
 export function runRoot(doc, dir) {
   const parent = isPlainObject(doc.orchestrator) ? doc.orchestrator.parent : null;

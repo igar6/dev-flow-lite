@@ -15,8 +15,7 @@ cannot, this skill runs the same procedure here.
 
 ## Inputs
 
-- **`node`** — the node running the waves: the invoking node, `implementation` by default;
-  migration's `execution` names itself.
+- **`node`** — the node running the waves: the invoking node, `implementation` by default.
 - The plan at `implementation/implementation-plan.md` and the spec beside it. The node records
   its `sequential` input as `orchestrator.options.sequential` before invoking this skill; the
   loop reads that key.
@@ -39,11 +38,11 @@ It prints one JSON object. Act on its `next`, then run `runner-step` again, unti
 or `inline`:
 
 - **`dispatch`** — dispatch the runner. First run `node <plugin root>/skills/workflow-engine/scripts/workflow.mjs
-  dispatch-model --agent=maister:implementation-runner --host=claude --state=<task path>/orchestrator-state.yml
+  dispatch-model --agent=dev-flow-lite:implementation-runner --host=claude --state=<task path>/orchestrator-state.yml
   --node=<node>` and copy its `model` and `effort` into the call
   (`../workflow-engine/references/verbs.md` § *Model and effort on every agent call*). One agent call, the only
   one in its message:
-  - `subagent_type: maister:implementation-runner`, `description: Run the implementation waves`;
+  - `subagent_type: dev-flow-lite:implementation-runner`, `description: Run the implementation waves`;
   - **`run_in_background: false`, set explicitly on every host.** Where the agent tool takes a
     `mode` instead, the foreground one, never `background`. Left unset, the host may start the
     runner in the background: the call returns at once, and the turn ends before the waves do.
@@ -59,18 +58,10 @@ or `inline`:
 - **`ask`** — the runner returned a decision a person makes: groups that failed after their
   escalation, a test step a group skipped, or a wave past a model budget the project set (`kind`: `groups` or
   `budget`). The questions are ready in `questions_file`, each with its own context and its
-  options. Ask them under the run's driver (`asking`):
-  - `session` — ask in session with AskUserQuestion, a question per entry, four to a page and
-    further pages in the same turn: each its `question`, its options' labels and descriptions,
-    the recommended one marked "(Recommended)". Record each answer on the node summary as the node records any
-    answer, under the question's `id`, then `runner-step --answered`;
-  - `suspend` — a request of the node's attempt, its first or a follow-up round (`runner-step`
-    asks only while a round is left): the set in the patch file, then `gate-request
-    --node --patch-file`, which suspends. On the answer the run comes back here, and
-    `runner-step` finds the answers itself;
-  - `none` — nobody can be asked and the run's policy classes questions: send the set in the
-    classing write, then `runner-step --answered`. (When nobody can be asked and nothing
-    classes, `runner-step` takes each question's default itself and never prints `ask`.)
+  options. Ask them in session (`asking` is `session`) with AskUserQuestion, a question per entry,
+  four to a page and further pages in the same turn: each its `question`, its options' labels and
+  descriptions, the recommended one marked "(Recommended)". Record each answer on the node summary
+  as the node records any answer, under the question's `id`, then `runner-step --answered`.
 - **`wait`** — implementers (or the suite runner) the runner sent are still out: the runner
   ended `waiting`, or ended without a result, on a host that runs a subagent's own agent calls in
   the background. `pending` lists each one's `id`, the host's `agent` id when recorded, and the

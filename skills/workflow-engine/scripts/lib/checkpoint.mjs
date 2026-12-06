@@ -3,13 +3,13 @@
  * structured object `gate-brief` builds and from nothing else.
  *
  * Why this module exists. A gate used to be rendered three ways from state by
- * three code paths — the in-session question, its previews and the driven line —
+ * three code paths — the in-session question, its previews and the one-line form —
  * and a fourth surface would have needed a fourth. Each renderer chose for
  * itself what to show, and the choices drifted: the question grew to eight lines
  * with paths while the preview filled its whole 2,000 characters with every risk.
  * Now `gate-brief` decides *what* the checkpoint is, once, as data
  * (`buildCheckpoint`), and this module decides only *how* each surface lays it
- * out. A surface added later — a cockpit card, an editor panel — reads the same
+ * out. A surface added later — an editor panel — reads the same
  * object and makes its own layout, and no surface re-derives anything from state.
  *
  * The surfaces and their budgets:
@@ -32,7 +32,7 @@
  *   the question, the ask last so it stays on screen, and each option's title
  *   carrying its consequence after a dash.
  * - **more details**: the full brief, written out when More details is chosen.
- * - **request**: the driven gate request, whole — question, options, and the
+ * - **request**: the gate request, whole — question, options, and the
  *   checkpoint beside the one-line summary older readers take.
  * - **panel**: the glance an editor extension draws above the question, fitted
  *   to the rows Claude Code allows there (`PANEL_ROWS`) — a gate's, or a
@@ -654,7 +654,7 @@ function stopReason(checkpoint) {
 
 /**
  * A kept file as a person reads it: from the project root, so it can be opened
- * as printed. `keeps` itself stays relative to the run, the spelling the driven
+ * as printed. `keeps` itself stays relative to the run, the spelling the
  * request carries, which reads `../../…` for a file adopted from a sub-run.
  */
 function keptPath(checkpoint, keep) {
@@ -1242,18 +1242,18 @@ function withDetails(profile, question, options, more) {
 }
 
 // ---------------------------------------------------------------------------
-// the driven request
+// the gate request
 // ---------------------------------------------------------------------------
 
 /**
- * The gate request a driver suspends on, whole: the question is the ask; the
+ * The gate request, whole: the question is the ask; the
  * options carry their labels, what each does, the recommendation and a revise's
  * suggestions; `context.summary` is the one-line form older readers take and
  * must keep getting; `context.artifacts` the files to review; and
  * `context.checkpoint` the object itself, kept with the request so the gate's
  * history shows what was asked. What an option grants travels in the
  * checkpoint alone: the request's options keep their plain labels and their
- * keys, and a cockpit shows the grant from `checkpoint.grants` its own way.
+ * keys, and a reader shows the grant from `checkpoint.grants` its own way.
  * `evidence`, when the checkpoint names any, repeats the files its
  * recommendation rests on, and `gate_kind`, when the definition declares one,
  * the kind of checkpoint the gate is. The writer adds the version, the time asked and
@@ -1309,7 +1309,7 @@ function reaskLine(option) {
 }
 
 /**
- * `text` as a driven request carries it: one line, no ASCII double quote. A
+ * `text` as a gate request carries it: one line, no ASCII double quote. A
  * driver writes the request's question as a flow scalar, which refuses both,
  * so every line break folds to a space and every `"` becomes `'`, as the
  * one-line summary beside it does.

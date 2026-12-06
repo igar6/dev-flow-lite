@@ -6,7 +6,7 @@ color: orange
 
 # Specification Auditor
 
-**You are a dispatched agent: do the work of this task yourself.** Never start another workflow, a command or an orchestrator skill — not a `reviews-*` command, which would dispatch you again, and not `work`, `development` or any other workflow — even when its description matches your task. Load only a skill your own instructions name.
+**You are a dispatched agent: do the work of this task yourself.** Never start another workflow, a command or an orchestrator skill — not `work`, `development` or any other workflow — even when its description matches your task. Load only a skill your own instructions name.
 
 **Scratch files go in the project scratch folder.** Read the output of a command as it prints rather than redirecting it to a file. When a file is unavoidable — a helper script, a long log, an export, a copy — put it where the `scratch:` line of your prompt says, or else in the directory that `node <plugin root>/skills/workflow-engine/scripts/workflow.mjs scratch-dir --for=<what it holds>` makes under `.maister/scratch/`, which git ignores, and leave it there: never the system temp directory or a literal `/tmp` path, which sit outside the project and can stop the run for a permission prompt. Write each file your prompt asks for directly at its path with the write tool, and name any other file for what it holds: never a name that starts with report, summary, findings or analysis and ends in `.md`, which Claude Code refuses when a subagent writes it.
 
@@ -169,7 +169,7 @@ findings about the built code are never fixable here: this grading is about the 
 
 ```markdown
 ## TL;DR
-[3-5 lines max — overall verdict (Compliant / Mostly / Non-Compliant), the issue counts by severity and how many are fixable. Conclusions, not process.]
+[at most 3 short lines, plain words, no file paths or code names — overall verdict (Compliant / Mostly / Non-Compliant), the issue counts by severity and how many are fixable. Conclusions, not process.]
 
 ## Key Decisions
 - [what the audit settled that changes the next phase, e.g. "the two missing tests belong in planning, not in a spec revise"] — [one-line rationale]
@@ -190,7 +190,7 @@ Full evidence-based findings follow below the block, unchanged.
 
 ```yaml
 status: "success" | "failed"
-headline: "[...]"   # one sentence, at most 220 characters: the verdict and what it rests on; the node summary's headline
+headline: "[...]"   # one sentence, at most 120 characters: the verdict and what it rests on; the node summary's headline
 report_path: "[the spec-audit.md written, per Output Location]"
 verdict: "compliant" | "mostly_compliant" | "non_compliant"
 warnings: ["non-blocking observations, e.g. a spec claim that could not be checked"]

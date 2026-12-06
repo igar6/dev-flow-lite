@@ -6,7 +6,7 @@ color: green
 
 # Implementation Runner
 
-**You are a dispatched agent: do the work of this task yourself.** Never start another workflow, a command or an orchestrator skill — not a `reviews-*` command, which would dispatch you again, and not `work`, `development` or any other workflow — even when its description matches your task. Load only a skill your own instructions name.
+**You are a dispatched agent: do the work of this task yourself.** Never start another workflow, a command or an orchestrator skill — not `work`, `development` or any other workflow — even when its description matches your task. Load only a skill your own instructions name.
 
 **Scratch files go in the project scratch folder.** Read the output of a command as it prints rather than redirecting it to a file. When a file is unavoidable — a helper script, a long log, an export, a copy — put it where the `scratch:` line of your prompt says, or else in the directory that `node <plugin root>/skills/workflow-engine/scripts/workflow.mjs scratch-dir --for=<what it holds>` makes under `.maister/scratch/`, which git ignores, and leave it there: never the system temp directory or a literal `/tmp` path, which sit outside the project and can stop the run for a permission prompt. Write each file your prompt asks for directly at its path with the write tool, and name any other file for what it holds: never a name that starts with report, summary, findings or analysis and ends in `.md`, which Claude Code refuses when a subagent writes it.
 
@@ -108,7 +108,7 @@ before each wave's fan-out (`<plugin_root>/skills/workflow-engine/references/ver
 § *Model and effort on every agent call*):
 
 - **One call per tier in the wave**: `node <plugin_root>/skills/workflow-engine/scripts/workflow.mjs
-  dispatch-model --agent=maister:task-group-implementer --tier=<the group's Tier> --host=claude
+  dispatch-model --agent=dev-flow-lite:task-group-implementer --tier=<the group's Tier> --host=claude
   --state=<state> --node=<node>`; a group with no `Tier`
   is resolved without `--tier`, so the project's policy gives it its `unassessed` rung.
 - **The rung a group runs on** is the line's source: the planner's tier, the rung it was clamped
@@ -146,7 +146,7 @@ before each wave's fan-out (`<plugin_root>/skills/workflow-engine/references/ver
    design context when `analysis/design-context/` exists — paths to mockups, never their HTML
    inlined; a small ASCII excerpt may be.
 4. **Fan out in one message.** One agent call per group, all in the same message, each with
-   `subagent_type: maister:task-group-implementer`, the `model` and `effort` its tier's line
+   `subagent_type: dev-flow-lite:task-group-implementer`, the `model` and `effort` its tier's line
    printed (a field printed as `omit` left out), `run_in_background: false`, and its
    `report_path` in the prompt, with the instruction to write its report there before it hands
    back. Never send one, wait, then send the next:
@@ -260,10 +260,10 @@ twice.
 1. **Completion**: no `- [ ]` step left, every group in the work log, the Standards Reading Log
    complete.
 2. **The full test suite** — every test, not just the feature's — through
-   `maister:test-suite-runner`, recorded first as `--record=suite:implementation/test-suite-results.md`
+   `dev-flow-lite:test-suite-runner`, recorded first as `--record=suite:implementation/test-suite-results.md`
    and adopted the same way, with the task path and `implementation/test-suite-results.md` as
    its results file, and the `model` and `effort` that `node <plugin_root>/skills/workflow-engine/scripts/workflow.mjs
-   dispatch-model --agent=maister:test-suite-runner --host=claude --state=<state> --node=<node>`
+   dispatch-model --agent=dev-flow-lite:test-suite-runner --host=claude --state=<state> --node=<node>`
    prints just before the call (a field printed as `omit` left out). A failure is a decision as
    § *When a group fails* says, naming the tests.
 3. **The documents changed.** Collect the paths under `.maister/docs/` the groups reported under

@@ -36,9 +36,6 @@
  * - `recommends:` only for an option among the continues of a gate on the
  *   step's `feeds:` lines; any other mapping prints nothing, as the validator
  *   warns of it (`brief-unknown-option`).
- * - Under a driver nobody can be asked through, the `asks` line names the
- *   question ids and points at the Without line of each: a question's default
- *   is stated there, once.
  * - A `families (<id>):` line under the `asks` line for each declared id whose
  *   policy row lets a proposal choose — two or more families a proposal could
  *   take, each with its description — and only in a run whose policy classes
@@ -68,8 +65,7 @@
  * The lines that carry a rule the session would otherwise hold from the
  * engine skill, each printed only where it applies:
  * - `start: yours` on a step ready to start whose start the brief does not
- *   record — a `workflow:` step — never beside `started:` and never for a
- *   dispatched (`dir:`) node; where the brief's start write was refused, a
+ *   record — a `workflow:` step — never beside `started:`; where the brief's start write was refused, a
  *   `start: refused` line with the refusal's code and message and its
  *   `rules:` line in its place, since the same write would be refused again.
  * - `waiting:` on a node recorded `waiting`, which is never run again.
@@ -81,15 +77,14 @@
  * - `missing:` for each `with:` reference that finds nothing recorded yet,
  *   which is re-driven or recorded, never guessed.
  * - `held:` at a gate a held choice asks, with the count still waiting.
- * - `close-out:` at the closing node of a dispatched or classing run: the
- *   `held-approval` brief and the outbox publish its outcome waits on.
+ * - `close-out:` at the closing node of a classing run: the
+ *   `held-approval` brief its outcome waits on.
  * - `engine skill:` first on every brief, then `commands:`: the skill's
  *   absolute path, to be read whole now unless read in this context — a
  *   compaction can leave none of it in view — and the one-command form every
  *   call takes.
- * - The gate's `ask it:` line, the whole call by the run's driver and the host
- *   this plugin ships for: `gate-request` where a driver suspends, else
- *   `gate-brief` in the form the host's question tool takes.
+ * - The gate's `ask it:` line, the whole call by the host this plugin ships
+ *   for: `gate-brief` in the form the host's question tool takes.
  * - At a gate that is due and on the path in a run asked in session, the
  *   `question:`, `ask again:` and `details:` lines in place of `ask it:`, and
  *   the question itself as the brief's last block, after any exception text:
@@ -182,7 +177,7 @@ import { owedCompanions } from './companions.mjs';
 import { explainerLine } from './run-context.mjs';
 import { briefOfRun, delegatesFor, runHost } from './brief.mjs';
 import { openRevision } from './revise.mjs';
-import { canAsk, isDispatchedRun, isTerminalDriver, questionSets } from './driver.mjs';
+import { isTerminalDriver } from './driver.mjs';
 import { CHOICE_WORDS, GATE_FAMILY, HELD_APPROVAL, declaredClarificationIds, declaredQuestionIds, frozenIds, outstandingHeld } from './question-triage.mjs';
 import { CLASSES, ceilingOf, gateFamilies, loadPolicy, questionFamilies } from './policy.mjs';
 import { modelShown, resolveAgent, shippedHost, shippedPluginName } from './subagents.mjs';
@@ -318,7 +313,7 @@ export function nodeBrief({ state, node, rules = `${CONVENTIONS_FILE} § Node co
   const section = origin === null ? null : proseSection(origin, sectionNameOf(resolved));
   const printed = section === null ? null : sliced(section.text);
   const convention = keys => conventionLines(table, keys, shown, printedWhole);
-  const askIt = askItLine(state, node, doc);
+  const askIt = askItLine(state, node);
   const host = shippedHost();
 
   const lines = gate
@@ -582,14 +577,12 @@ function lowered(text) {
 }
 
 /**
- * The gate's `ask it:` line: the whole call. A driver that suspends on its
- * gates takes `gate-request`; a run asked in session takes `gate-brief` in the
- * form the shipped host's question tool takes: its arguments, under the `rich`
+ * The gate's `ask it:` line: the whole call, `gate-brief` in the form the
+ * shipped host's question tool takes: its arguments, under the `rich`
  * profile on Claude Code.
  */
-function askItLine(state, node, doc) {
+function askItLine(state, node) {
   const target = gateTarget(state, node);
-  if (!isTerminalDriver(doc)) return `ask it: gate-request ${target}`;
   return `ask it: gate-brief ${target} ${ASK_FORM[shippedHost()] ?? ASK_FORM.claude}`;
 }
 
@@ -716,10 +709,9 @@ function stepLines({ node, title, resolved, entry, context, convention, table, r
   const uses = typeof resolved?.uses === 'string' ? resolved.uses : null;
   const scheme = uses ? uses.slice(0, uses.indexOf(':')) : String(entry.kind ?? '');
   const known = SCHEMES[scheme] ?? null;
-  const dispatched = typeof resolved?.dir === 'string' && resolved.dir !== '';
-  const how = dispatched ? `dispatched to ${shown(interpolate(resolved.dir, context))}` : known?.how ?? 'unknown';
+  const how = known?.how ?? 'unknown';
 
-  const agent = scheme === 'agent' && uses && !dispatched ? uses.slice(uses.indexOf(':') + 1) : null;
+  const agent = scheme === 'agent' && uses ? uses.slice(uses.indexOf(':') + 1) : null;
   const model = agent ? ` as ${dispatchName(agent)}, ${modelText(agent, node, context.doc)}` : '';
   const lines = [`## Node: ${node} — ${title}`, `runs: ${uses ?? scheme} — ${how}${model}`];
   if (resolved && typeof resolved.when === 'string') lines.push(whenLine(resolved.when, context));
@@ -732,7 +724,7 @@ function stepLines({ node, title, resolved, entry, context, convention, table, r
     return lines;
   }
   const brief = (sources ? briefOfRun(context.doc, context.runDir, sources) : null)?.[node] ?? {};
-  const delegates = scheme === 'direct' && !dispatched ? delegatesFor(brief, runHost(context.doc)) : [];
+  const delegates = scheme === 'direct' ? delegatesFor(brief, runHost(context.doc)) : [];
   if (delegates.length) {
     lines[1] = `runs: ${uses} — inline, its delegates dispatched through the Task tool`;
     lines.push(delegatesLine(node), ...delegates.map(each => `- ${dispatchName(each)}: ${modelText(each.slice(each.indexOf(':') + 1), node, context.doc)}`));
@@ -749,7 +741,7 @@ function stepLines({ node, title, resolved, entry, context, convention, table, r
 
   const { lines: writes, pages } = writeLines(node, resolved, entry, brief, context, sources);
   if (writes.length) lines.push('writes:', ...writes);
-  const explainer = dispatched ? null : explainerState(context.doc, context.runDir, node, { nodes: { [node]: resolved } });
+  const explainer = explainerState(context.doc, context.runDir, node, { nodes: { [node]: resolved } });
   if (explainer !== null) lines.push(...explainerLines(node, context.doc, explainer));
 
   const values = isPlainObject(resolved.outputs?.values) ? resolved.outputs.values : {};
@@ -793,7 +785,7 @@ function stepLines({ node, title, resolved, entry, context, convention, table, r
   if (later.length && table !== null) lines.push(`convention (${later.join(', ')}): see rules`);
 
   if (section !== null) lines.push(...seeLines(section));
-  if (known && scheme !== 'workflow' && !dispatched) {
+  if (known && scheme !== 'workflow') {
     lines.push(closingLine(node, values, brief, continues, delegates, closesRun(node, context.doc), proposable.size > 0));
     const after = laterSteps(node, context.recorded);
     if (after.length) lines.push(`later steps: ${after.join(', ')} — the step a later risk names`);
@@ -840,22 +832,16 @@ function missingLines(missing) {
 }
 
 /**
- * The `close-out:` line at the closing node of a dispatched or a classing run,
- * or null: the step nothing else the run still owes follows (`atClose`). A
- * classing run asks `held-approval` from it first; a dispatched one publishes
- * its close-out before the step's outcome is recorded; a run that is both
- * does the two in that order.
+ * The `close-out:` line at the closing node of a classing run, or null: the
+ * step nothing else the run still owes follows (`atClose`). A classing run asks
+ * `held-approval` from it first.
  */
 function closeOutLine(node, { doc, runDir }) {
-  const dispatched = isDispatchedRun(doc);
   const classing = isPlainObject(doc.orchestrator) && doc.orchestrator.classes_questions === true;
-  if (!dispatched && !classing) return null;
+  if (!classing) return null;
   if (atClose({ doc, runDir }).owed.at(-1)?.id !== node) return null;
-  const held = 'gate-brief --node=held-approval first';
   const rules = heading => `rules: ${quoted(GATES_FILE)} § ${heading}`;
-  if (!dispatched) return `close-out: ${held}, before recording this step's outcome — ${rules('The closing checkpoint `held-approval`')}`;
-  const publish = "publish through the outbox verb before recording this step's outcome";
-  return `close-out: ${classing ? `${held}, then ${publish}` : publish} — ${rules('Ending a dispatched run')}`;
+  return `close-out: gate-brief --node=held-approval first, before recording this step's outcome — ${rules('The closing checkpoint `held-approval`')}`;
 }
 
 /**
@@ -872,7 +858,7 @@ function closingLine(node, values, brief, continues, delegates, closes, proposes
   const status = `"status": "completed"${typed.length ? `, "values": {${typed.join(', ')}}` : ''}`;
   const summary = [
     `"headline": "<one sentence, at most ${HEADLINE_MAX} characters>"`,
-    '"summary": "<what was found and what it means>"',
+    '"summary": "<2–3 plain sentences: what was found and what it means>"',
     `"decisions": [{"decision": "<…>", "by": "${DECISION_BY.join('|')}"}]`,
     `"risks": [{"risk": "<…>", "tag": "${RISK_TAGS.join('|')}"}]`,
   ];
@@ -893,12 +879,11 @@ const NODE_ENDED = new Set(['completed', 'skipped', 'failed', 'stopped']);
 
 /**
  * Whether the step's closing write also closes the run: every other frozen
- * node has ended, the run owes no close-out (it is not dispatched) and no
- * choice is held for approval.
+ * node has ended and no choice is held for approval.
  */
 function closesRun(node, doc) {
   const recorded = doc.workflow?.nodes;
-  if (isDispatchedRun(doc) || outstandingHeld(doc).length > 0) return false;
+  if (outstandingHeld(doc).length > 0) return false;
   return frozenIds(recorded).every(id => id === node || NODE_ENDED.has(recorded[id]?.status));
 }
 
@@ -950,7 +935,7 @@ function dispatchName(agent) {
 }
 
 /** The name this plugin is registered under, the same on every host. */
-const OWN_PLUGIN = 'maister';
+const OWN_PLUGIN = 'dev-flow-lite';
 
 /** A declared value's placeholder: its literal alternatives, or the kind of string it takes. */
 function placeholderOf(type) {
@@ -1049,9 +1034,8 @@ function typeText(type) {
 }
 
 /**
- * `asks (<driver>): <ids>` for the question ids the node's section declares;
- * when nobody can be asked, the same ids and a pointer at the Without line of
- * each, which states the default that stands in. Asked in session on Copilot,
+ * `asks (in session): <ids>` for the question ids the node's section declares.
+ * On Copilot,
  * an `ask with:` line follows, naming the command that turns the node's set
  * into the question tool's call.
  */
@@ -1060,8 +1044,6 @@ function askLines(origin, resolved, { doc, state, runDir }, node) {
   if (!ids.length) return [];
   const clarifications = declaredClarificationIds(origin, sectionNameOf(resolved));
   const families = [...familyLines(doc, ids, node), ...readerLines(doc, ids, clarifications, node)];
-  if (questionSets(doc)) return [`asks (question sets): ${ids.join(', ')}${asksTail('When a question suspends')}`, ...families, technicalLine(node, doc)];
-  if (!canAsk(doc)) return [`asks (nobody can be asked): ${ids.join(', ')} — the Without line of each applies${asksTail('When nobody can be asked')}`, ...families];
   const lines = [`asks (in session): ${ids.join(', ')}${asksTail('In-node questions')}`, ...families];
   if (runHost(doc) === 'copilot') lines.push(askWithLine(state, runDir, node));
   return lines;
@@ -1130,18 +1112,6 @@ function readerLines(doc, ids, clarifications, node) {
     return [`reader (${id}): a clarification is settled as a fact only with the verdict of ${dispatchName(QUESTION_READER)}, ${modelText(QUESTION_READER, node, doc)} — `
       + 'dispatch it for each question of the set the run may settle, copy its verdict on as reader, and send none you could not get: the question is then asked'];
   });
-}
-
-/**
- * The `technical:` line, printed where a question's addressee routes it — a
- * driver that carries question sets: the mark is kept only with the second
- * reader's agreement, so the line names the reader's call as the `families`
- * line does, and where the rule is written.
- */
-function technicalLine(node, doc) {
-  return `technical: a question marked addressee: technical goes to the step's technical person only with the verdict of ${dispatchName(QUESTION_READER)}, ${modelText(QUESTION_READER, node, doc)} — `
-    + 'dispatch it for each marked question, copy its verdict on as reader, and send none you could not get: the question then goes to the step\'s person '
-    + '(print reference --at="references/in-node-questions.md § A technical choice")';
 }
 
 /** The agent whose verdict a proposal below a row's first family needs. */
