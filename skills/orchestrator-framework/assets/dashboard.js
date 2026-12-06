@@ -812,69 +812,48 @@ function artifactRow(d, a) {
 }
 
 function decisionLine(dx) {
-  return '<div class="db-line t-body">' + esc(dx.decision || dx) +
-    (dx.rationale ? ' <span class="dim">— ' + esc(dx.rationale) + '</span>' : "") +
-    (dx.note ? ' <span class="dim">— ' + esc(dx.note) + '</span>' : "") +
+  /* The reason is kept, as a tooltip: a decision line reads as the decision alone. */
+  const why = [dx.rationale, dx.note].filter(Boolean).join(" — ");
+  return '<div class="db-line t-body"' + (why ? ' title="' + esc(why) + '"' : "") + '>' + esc(dx.decision || dx) +
     sourceChip(dx) + triageMarks(dx) + earlierNote(dx) + '</div>';
 }
 
+/* A phase's own words only: its decisions, risks and documents are in their cards, once. */
 function phaseBody(d, ph) {
-  const decs = list(ph.decisions);
-  const risks = list(ph.risks);
   const fixes = list(ph.fixes);
-  const arts = list(ph.artifacts);
-  const absent = list(ph.absent);
   const notes = progressNotes(ph);
-  const mock = pagesOf(d).filter(p => p.phase === ph.id && p.kind === "mockups" && p.written);
-  const inMock = a => mock.some(p => a.path === mockupFolder(p.href) || String(a.path).indexOf(mockupFolder(p.href) + "/") === 0);
   return (ph.headline ? '<p class="t-body"><b>' + esc(ph.headline) + '</b></p>' : "") +
     (ph.summary && ph.status !== "skipped" ? '<p class="t-body">' + esc(ph.summary) + '</p>' : "") +
     (fixes.length ? '<div class="over">Fixed by the run</div>' + fixes.map(f => '<div class="db-line t-body">' + fixHtml(f) + '</div>').join("") : "") +
-    (decs.length ? '<div class="over">Decisions</div>' + decs.map(decisionLine).join("") : "") +
-    '<div class="over">Open questions and risks</div>' +
-    (risks.length ? byTag(risks).map(r => '<div class="db-line t-body' + (r.tag === "resolved" ? " dim" : "") + '">' + riskHtml(r) + '</div>').join("") : '<div class="db-line t-body dim">None recorded in this phase.</div>') +
-    (arts.length || absent.length || mock.length ? '<div class="over">Documents</div>' +
-      arts.filter(a => !inMock(a)).map(a => artifactRow(d, a)).join("") +
-      mock.map(p => '<div class="db-line t-body">' + pageLink(p.href, p.name) + '</div>').join("") +
-      absent.map(x => '<div class="db-line t-body dim">' + esc(fileName(x.path || x.artifact)) + ' — not produced: ' + esc(x.reason) + '</div>').join("") : "") +
     (notes.length ? '<div class="over">Skipped and sent-back groups</div>' + notes.map(n => '<div class="db-line t-body"><b>' + esc(n.kind) + '</b> — ' + esc(n.text) + '</div>').join("") : "") +
     (ph.gate ? '<div class="db-line t-body">Checkpoint: ' + esc(ph.gate.question || "") + (ph.gate.answer ? ' → <b>' + esc(ph.gate.answer) + '</b>' : "") + '</div>' : "");
 }
 
+/* One line per phase: a dot, the name, a short status; the state, progress and time as pills. */
 function phaseRow(d, ph, now) {
   const id = String(ph.id || ph.name);
   const st = ph.status || "pending";
   const waitingHere = !!(d.waiting && typeof d.waiting === "object" && d.waiting.node === ph.id);
-  const decsNow = list(ph.decisions).filter(x => !x.earlier).length;
-  const risks = list(ph.risks).length;
   const fixes = list(ph.fixes).length;
-  const arts = list(ph.artifacts).length;
   const prog = progressLine(ph);
   const time = phaseTime(ph, now);
   const dot = waitingHere ? "warn" : ({ completed: "ok", in_progress: "run", failed: "crit", skipped: "skip" }[st] || "todo");
   const meta = waitingHere ? "A checkpoint: waits for your answer in the terminal."
     : st === "skipped" ? (ph.stopped === true ? "Stopped" : "Skipped") + (ph.skip_reason ? ": " + ph.skip_reason : "")
-    : (ph.headline || "");
-  const hasBody = decsNow || list(ph.decisions).length || risks || fixes || arts || list(ph.absent).length || ph.gate || progressNotes(ph).length ||
-    (ph.summary && st !== "skipped") || ph.headline || waitingHere;
+    : st === "completed" ? "done" : "";
+  const hasBody = fixes || ph.gate || progressNotes(ph).length || (ph.summary && st !== "skipped") || ph.headline || waitingHere;
   const tags = st === "pending" && !waitingHere ? '<span class="db-tags">not started</span>' :
     '<span class="db-tags">' +
       (waitingHere ? '<span class="pill warn">waits for you</span>' : "") +
       (st === "in_progress" && !waitingHere ? '<span class="pill acc">running</span>' : "") +
       (st === "failed" ? '<span class="pill crit">failed</span>' : "") +
       (prog ? '<span class="pill ok">' + esc(prog) + '</span>' : "") +
-      (ph.attempt > 1 ? '<span class="pill">attempt ' + esc(ph.attempt) + '</span>' : "") +
-      (ph.delegation ? '<span class="pill">' + esc(ph.delegation) + '</span>' : "") +
-      (fixes ? '<span class="pill ok">' + fixes + ' fixed</span>' : "") +
-      (decsNow ? '<span class="pill acc">' + plural(decsNow, "decision") + '</span>' : "") +
-      (risks ? '<span class="pill warn">' + plural(risks, "risk") + '</span>' : "") +
-      (arts ? '<span class="pill">' + plural(arts, "document") + '</span>' : "") +
       (time ? '<span class="db-time">' + esc(time) + '</span>' : "") +
     '</span>';
   const head = '<span class="dot ' + dot + '"></span><span class="db-pw"><b>' + esc(ph.name || ph.id) + '</b>' +
     (meta ? '<span class="t-meta">' + esc(meta) + '</span>' : "") + '</span>' + tags;
   const dim = st === "skipped" || (st === "pending" && !waitingHere) ? " dim" : "";
-  if (!hasBody || (st === "skipped" && !(decsNow || risks || fixes || arts || ph.gate))) return '<div class="db-prow' + dim + '">' + head + '</div>';
+  if (!hasBody || (st === "skipped" && !(fixes || ph.gate))) return '<div class="db-prow' + dim + '">' + head + '</div>';
   const open = isOpen(ph);
   return '<div class="db-prow' + dim + (open ? " open" : "") + '" role="button" tabindex="0" aria-expanded="' + open + '" data-id="' + esc(id) + '">' + head +
     '<span class="fs-chev' + (open ? " up" : "") + '"></span></div>' +
@@ -919,7 +898,9 @@ function documentRows(d) {
 function documentsCard(d) {
   const rows = documentRows(d);
   if (!rows.length) return "";
-  return '<div class="card db-docs"><div class="fs-hd"><span class="over">Documents</span><span class="t-meta fs-r">a name opens its page in a new tab</span></div>' + rows.join("") + '</div>';
+  const rest = rows.slice(SHOWN);
+  return '<div class="card db-docs"><div class="fs-hd"><span class="over">Documents</span><span class="t-meta fs-r">a name opens its page in a new tab</span></div>' + rows.slice(0, SHOWN).join("") +
+    (rest.length ? fold(esc(rest.length + " more"), "", rest.join(""), "db-more") : "") + '</div>';
 }
 
 /* ===== the right column ===== */
@@ -998,14 +979,7 @@ function decisionsCard(d) {
   const byYou = counted.filter(item => item.x.by === "operator").length;
   let body;
   if (!all.length) body = '<div class="db-line t-body dim">No decisions recorded yet.</div>';
-  else if (d.task && d.task.status === "completed") {
-    body = '<div class="db-folds">' + phases.filter(ph => list(ph.decisions).length).map(ph => {
-      const decs = list(ph.decisions);
-      const who = [];
-      for (const x of decs) { const w = SOURCE_LABEL[x.by]; if (w && who.indexOf(w.toLowerCase()) < 0) who.push(w.toLowerCase()); }
-      return fold(esc(ph.name || ph.id), esc(decs.filter(x => !x.earlier).length + (who.length ? " · " + who.join(", ") : "")), decs.map(decisionLine).join(""));
-    }).join("") + '</div>';
-  } else {
+  else {
     const rest = all.slice(SHOWN);
     body = byPhase(all.slice(0, SHOWN), decisionLine) + (rest.length ? fold(esc(rest.length + " more, by phase"), "", byPhase(rest, decisionLine), "db-more") : "");
   }
@@ -1031,8 +1005,8 @@ function risksCard(d) {
 function characteristicsCard(c) {
   if (!c || typeof c !== "object" || !Object.keys(c).length) return "";
   const entries = Object.entries(c).sort(([, a], [, b]) => (b === true) - (a === true));  // detected first
-  return '<div class="card db-traits"><div class="fs-hd"><span class="over">Task characteristics</span></div>' +
-    entries.map(([k, v]) => '<div class="db-drow">' + esc(k.replace(/_/g, " ")) + '<span class="end">' + esc(v === true ? "yes" : v === false ? "no" : v) + '</span></div>').join("") + '</div>';
+  return fold("Task characteristics", String(entries.filter(([, v]) => v === true).length) + " yes", entries.map(([k, v]) =>
+    '<div class="db-drow">' + esc(k.replace(/_/g, " ")) + '<span class="end">' + esc(v === true ? "yes" : v === false ? "no" : v) + '</span></div>').join(""), "card flat db-traits");
 }
 
 function allFiles(d) {

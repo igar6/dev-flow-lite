@@ -42,7 +42,7 @@ Workflow artifacts accumulate deep detail for subagent context — but the human
 
 **Rules**:
 - TL;DR is at most 3 short lines, in everyday words, with no file paths or code names. It states conclusions, not process ("Logins now check your session first; no data changes" — not "This document analyzes..."), in the user's words rather than state keys or internal flags.
-- List Key Decisions and Open Questions / Risks most important first, each led by one short plain sentence that stands on its own: a gate question shows only the first three of each, by that sentence alone.
+- List Key Decisions and Open Questions / Risks most important first, at most five of each, one line each, each led by one short plain sentence that stands on its own: a gate question shows only the first three of each, by that sentence alone.
 - These lines reach the user at a gate, so they follow the workflow engine's *Speaking to the user*.
 - A risk's lead sentence says what could go wrong and for whom, and its technical detail comes after: the workflow engine's `references/node-summaries.md` § *In the reader's words* holds the rule.
 - A risk or open question that waits on a choice is written to the person reading the gate — "you have not yet chosen between…", "confirm at this checkpoint" — and never names a role (owner, lead, operator, reviewer) as the one who decides: who is asked is decided outside the run, so a named role can send the reader to someone else.

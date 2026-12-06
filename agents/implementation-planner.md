@@ -216,7 +216,7 @@ The reason is one clause naming what put the group on its tier ("copies the exis
 
 Create `implementation/implementation-plan.md`.
 
-**Length budget: about 1,000 words for the whole plan.** A person reads it before approving. Each step is one line saying what to do and where; no code, no rationale repeated from the specification (name the requirement id instead), no paragraph anywhere. Overview and Notes a few bullets each; Key Decisions at most five.
+**Length budget: about 600 words for the whole plan.** A person reads it before approving. Each step is one line saying what to do and where; no code, no rationale repeated from the specification (name the requirement id instead), no paragraph anywhere. Overview and Notes a few bullets each; Key Decisions at most five.
 
 
 ```markdown

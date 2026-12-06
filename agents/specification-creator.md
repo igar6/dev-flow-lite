@@ -182,7 +182,7 @@ Create `implementation/spec.md` using this template:
 - Always mention 2-8 tests per step group in Implementation Guidance
 - Reference specific file paths for reusable components
 - TL;DR is at most 3 short lines in plain words; it states conclusions, not process
-- **Length budget: about 1,000 words for the whole spec.** A person reads it before approving. Bullets and one-line requirements, never paragraphs of more than three sentences; Key Decisions at most five; one line per story part; Technical Approach and Implementation Guidance a few bullets each; a section with nothing to say is one line ("None"). Never restate the requirements, the gap analysis or the codebase in prose: point to the file instead
+- **Length budget: about 600 words for the whole spec.** A person reads it before approving. Bullets and one-line requirements, never paragraphs of more than three sentences; Key Decisions at most five; one line per story part; Technical Approach and Implementation Guidance a few bullets each; a section with nothing to say is one line ("None"). Never restate the requirements, the gap analysis or the codebase in prose: point to the file instead
 - The headings above, their spelling and the file name stay as written: the engine draws the specification's page from them, and no HTML is written by hand
 
 ### Phase 3.5: Shape check
@@ -211,7 +211,7 @@ written and its coverage checked):
 2. Write the plan to `plan_path`, exactly in that definition's plan format: the
    engine reads its task groups, waves and checkboxes, and a plan in another
    shape cannot run. Never more task groups than `max_task_groups` (4 when not
-   given), as the definition's cap says. Keep it to the definition's length budget (about 1,000
+   given), as the definition's cap says. Keep it to the definition's length budget (about 600
    words): one line per step, no code, nothing repeated from the spec.
 3. Keep the plan in step with the specification: every core requirement is
    served by a group, and nothing in the plan goes beyond the specification.

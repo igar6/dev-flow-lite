@@ -295,10 +295,18 @@ var MAISTER_FAMILY = (function () {
     }
     if (!heads.length) return;
     var current = null;
+    // An anchor inside a closed fold is not drawn and measures 0; the outermost closed fold's summary stands in.
+    function shownAt(head) {
+      var shown = head;
+      for (var node = head.parentNode; node && node !== doc; node = node.parentNode) {
+        if (node.tagName === 'DETAILS' && !node.open) shown = node.querySelector('summary') || node;
+      }
+      return shown;
+    }
     function update() {
       var at = heads[0];
       for (var j = 0; j < heads.length; j++) {
-        if (heads[j].head.getBoundingClientRect().top <= 80) at = heads[j];
+        if (shownAt(heads[j].head).getBoundingClientRect().top <= 80) at = heads[j];
       }
       if (at === current) return;
       current = at;
@@ -308,6 +316,7 @@ var MAISTER_FAMILY = (function () {
     update();
     window.addEventListener('scroll', update, { passive: true });
     window.addEventListener('resize', update);
+    doc.addEventListener('toggle', update, true);
   }
 
   /** A link to an anchor inside a closed fold opens the folds around it, on load and on every jump. */

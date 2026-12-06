@@ -187,8 +187,8 @@ reviewers' shared contract is
     A failure in `on_base` is listed in the report and never fails the run, and the fix pass never
     takes it. A check the brief's project profile rules out never fails it.
 11. **The report.** Rewrite `verification/implementation-verification.md` — the canonical
-    verdict, always the latest state, **short enough to read at the gate in a minute: about 200
-    words before the history, never more than 300.** Only these sections, in this order:
+    verdict, always the latest state, **short enough to read at the gate in a minute: about 150
+    words before the history, never more than 200.** Only these sections, in this order:
     - **TL;DR** — at most 3 short lines in plain words: the verdict, how the tests stand, what
       is left.
     - **Open Questions / Risks** — only what the person must decide or know, one line each. A
