@@ -260,6 +260,17 @@
 .fam .db-question { white-space:pre-line; max-width:720px; }
 .fam .db-answer { margin-top:4px; }
 .fam .db-outcome { max-width:760px; font-weight:600; }
+.fam .db-tiles { display:grid; grid-template-columns:repeat(auto-fill, minmax(190px, 1fr)); gap:8px; margin-top:14px; }
+.fam .db-tile { display:flex; flex-direction:column; align-items:stretch; gap:4px; padding:10px 12px; text-align:left; font:inherit; color:var(--text); background:var(--surface); border:1px solid var(--border); border-radius:10px; cursor:pointer; }
+.fam .db-tile:hover { background:var(--surface-hover); border-color:var(--accent); }
+.fam .db-tile.on { background:var(--accent-soft); border-color:var(--accent); }
+.fam .db-tile:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+.fam .db-tile-hd { display:flex; align-items:center; gap:6px; }
+.fam .db-tile-hd .db-time { margin-left:auto; }
+.fam .db-tile-txt { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+.fam .db-tilebody { margin-top:12px; padding:12px 14px; border:1px solid var(--border); border-radius:10px; background:var(--surface); }
+.fam .db-tilebody .over:first-child, .fam .db-tilebody p:first-child { margin-top:0; }
+.fam .db-tilehint { margin-top:8px; }
 .fam .db-pct { margin-left:6px; }
 .fam .strip i.warn { background:var(--warn); } .fam .strip i.crit { background:var(--crit); }
 .fam .db-prow[role="button"] { cursor:pointer; }

@@ -13,10 +13,10 @@
  * waves already run come from the work log, waves still to run from
  * `plannedWaves`, so the page and the dashboard's data agree.
  *
- * The moment: no wave started (the band "The plan"); a wave started and a
- * group not ended (the band "Now"); every group done or skipped (the band
- * "Done"). At every moment each group is one closed row with its state; only
- * a group that was sent back is open. From the first wave on the band
+ * The moment: no wave started (every group open, the band "The plan"); a wave
+ * started and a group not ended (the band "Now", only a group that is running,
+ * was sent back or holds a skipped step open); every group done or skipped
+ * (the band "Done", the same groups open). From the first wave on the band
  * ends with "Progress as recorded when wave <k> started.", which the family
  * script hides while it can read the run's data again; inside a run the body
  * carries `data-fam-progress` for that reread. Printed, every group is open.
@@ -30,7 +30,7 @@
 import path from 'node:path';
 import { escapeHtml } from '../../../mockup-studio/scripts/lib/render.mjs';
 import { blocksHtml, inlineHtml } from './markdown.mjs';
-import { openDiagrams, plainText, utcText } from './page.mjs';
+import { plainText, utcText } from './page.mjs';
 import { PLAN_WORDS, readPlanGroups } from './page-shape.mjs';
 import { REVERT_HEADING, deriveProgress, stampOf } from './dashboard.mjs';
 import { groupAlternation, groupKey } from './group-id.mjs';
@@ -160,7 +160,7 @@ function compose({ blocks, markdown = '', summary, others, preamble = [], option
   const groupsId = named ? named.heading.id : 'pl-groups';
   const wavesShown = depsOk && waves.length > 0;
 
-  const open = group => stateOf(group) === 'reverted';
+  const open = group => moment === 'plan' || ['running', 'reverted'].includes(stateOf(group)) || group.steps.some(step => step.task === 'struck');
   const head = [];
   const views = [band()];
   if (wavesShown) {
@@ -171,7 +171,7 @@ function compose({ blocks, markdown = '', summary, others, preamble = [], option
 
   rows.push({
     heading: { id: groupsId, text: 'Task groups' },
-    subs: plan.groups.filter(open).map(group => ({ id: group.heading.id, text: `${group.id} · ${subWord(group)}` })),
+    subs: plan.groups.filter(open).map(group => ({ id: group.heading.id, text: moment === 'plan' ? `${group.id} ${group.title}` : `${group.id} · ${subWord(group)}` })),
     count: plan.groups.length,
   });
 
@@ -179,7 +179,10 @@ function compose({ blocks, markdown = '', summary, others, preamble = [], option
   return { head, tiles: tiles(), views, consumed, rows, facts, preamble: !fromPreamble };
 
   function subWord(group) {
-    return STATES[stateOf(group)].word;
+    const skipped = group.steps.filter(step => step.task === 'struck').length;
+    const state = stateOf(group);
+    if (state === 'running' || state === 'reverted') return STATES[state].word;
+    return skipped === 1 ? 'one step skipped' : `${skipped} steps skipped`;
   }
 
   function tiles() {
@@ -273,25 +276,21 @@ function compose({ blocks, markdown = '', summary, others, preamble = [], option
     const parts = [`<h2 class="t-sect" id="${attr(groupsId)}">Task groups <span class="doc-n">${plan.groups.length}</span></h2>`];
     if (before.length) parts.push(blocksHtml(before, options));
     if (!depsOk) parts.push(`<p class="t-meta">Shown as written: this view needs ${escapeHtml(PLAN_WORDS.dependencies)}.</p>`);
-    parts.push('<p class="t-meta">Every group is one closed row with its state; only a group that was sent back is open.</p>');
+    if (moment !== 'plan') parts.push('<p class="t-meta">Open: a group that is running, was sent back, or holds a skipped step. Every other group is one closed row.</p>');
     const list = plan.groups.map(group => {
-      if (open(group)) return cardHtml(group, true);
-      const card = cardHtml(group, false);
-      // The group's diagrams stay open, just above its closed row.
-      const { diagrams } = openDiagrams(group.notes, options);
+      const card = cardHtml(group);
+      if (open(group)) return card;
       const state = STATES[stateOf(group)];
       const at = atOf(group);
       const end = [`${state.word}${at ? ` ${timeHtml(at)}` : ''}`, counted(group.steps.length, 'step', 'steps'), group.facts.tier].filter(Boolean).join(' · ');
-      const row = `<details class="tg-fold"><summary class="fold tg-closed"><span class="caret">▸</span><span class="dot ${state.dot}"></span><span class="tg-w"><b>${escapeHtml(group.id)}</b> ${inlineHtml(group.title, noLinks)}</span><span class="end">${end}</span></summary>\n${card}\n</details>`;
-      return diagrams ? `<div class="over">${escapeHtml(group.id)} ${inlineHtml(group.title, noLinks)}</div>\n${diagrams}\n${row}` : row;
+      return `<details class="tg-fold"><summary class="fold tg-closed"><span class="caret">▸</span><span class="dot ${state.dot}"></span><span class="tg-w"><b>${escapeHtml(group.id)}</b> ${inlineHtml(group.title, noLinks)}</span><span class="end">${end}</span></summary>\n${card}\n</details>`;
     });
     parts.push(`<div class="tg-list">\n${list.join('\n')}\n</div>`);
     if (after.length) parts.push(blocksHtml(after, options));
     return parts.join('\n');
   }
 
-  /** One group's card. With `drawDiagrams` its diagrams sit open in the card above the Notes fold; else the caller draws them above the closed row. */
-  function cardHtml(group, drawDiagrams) {
+  function cardHtml(group) {
     const stateKey = stateOf(group);
     const state = STATES[stateKey];
     const at = atOf(group);
@@ -349,11 +348,9 @@ function compose({ blocks, markdown = '', summary, others, preamble = [], option
       factsParts.push(`<div><div class="over">Acceptance criteria ${group.criteria.items.length}</div>${blocksHtml([group.criteria], options)}</div>`);
     }
     const two = `<div class="tg-two">${stepsHtml}${factsParts.length ? `<div class="tg-facts">${factsParts.join('')}</div>` : ''}</div>`;
-    const { diagrams, rest: noteBlocks } = openDiagrams(group.notes, options);
-    const notesFold = noteBlocks.length
-      ? `<details class="tg-notes"><summary class="fold"><span class="caret">▸</span><span class="doc-w">Notes</span></summary><div class="foldbody">\n${blocksHtml(noteBlocks, options)}\n</div></details>`
+    const notes = group.notes.length
+      ? `<details class="tg-notes"><summary class="fold"><span class="caret">▸</span><span class="doc-w">Notes</span></summary><div class="foldbody">\n${blocksHtml(group.notes, options)}\n</div></details>`
       : '';
-    const notes = [drawDiagrams ? diagrams : '', notesFold].filter(Boolean).join('\n');
 
     const title = `<h3 class="t-sect" id="${attr(group.heading.id)}">${inlineHtml(group.title, noLinks)}</h3>`;
     return `<article class="tg-card ${state.cls}">\n${strip}\n<div class="tg-body">\n${title}\n${meta.length ? `<div class="tg-meta">${meta.join('')}</div>\n` : ''}${why ? `${why}\n` : ''}${two}\n${notes}\n</div>\n</article>`;

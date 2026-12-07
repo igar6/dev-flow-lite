@@ -472,6 +472,7 @@ let lastSnapshot = null;   // the data last drawn, as JSON: a change is a change
 let lastChangeTs = 0;      // when the data last changed
 let lastReadTs = 0;        // when the data file was last read
 let lastData = null;
+let pickedTile = null;              // the finished run's tile a reader picked
 const openPhases = new Set();     // rows a reader opened
 const closedPhases = new Set();   // rows a reader closed that open by default
 let descOpen = false;
@@ -737,8 +738,8 @@ function leadBand(d, now) {
     const links = ["product-brief.html", "implementation-verification.html"].map(suffix => pageAt(d, suffix)).filter(Boolean);
     return band("done", "ok", "Done", meta.join(" · "),
       (outcome ? '<div class="t-sect db-outcome">' + esc(outcome.headline) + '</div>' : "") +
-      verificationLine(d.verification) +
-      (links.length ? '<div class="db-links t-read">' + links.map(p => pageLink(p.href, p.name)).join(" ") + '</div>' : ""));
+      (links.length ? '<div class="db-links t-read">' + links.map(p => pageLink(p.href, p.name)).join(" ") + '</div>' : "") +
+      phaseTiles(d, phases, now));
   }
   const waiting = d.waiting && typeof d.waiting === "object" ? d.waiting : null;
   if (waiting) {
@@ -764,6 +765,29 @@ function leadBand(d, now) {
     return band("between", "", "Running", count, (next ? '<div class="t-title">' + esc(next.name || next.id) + '</div>' : "") + phaseStrip(phases));
   }
   return band("starting", "", "Starting", esc(t.type || "workflow"), phases.length ? '<div class="t-title">First phase: ' + esc(phases[0].name || phases[0].id) + '</div>' : "");
+}
+
+/* The finished run's phases as tiles: picking one shows what that phase did, below the tiles. */
+function phaseTiles(d, phases, now) {
+  const shown = phases.filter(p => p.status === "completed" || p.status === "failed");
+  if (!shown.length) return "";
+  const picked = shown.find(p => String(p.id || p.name) === pickedTile) || null;
+  return '<div class="db-tiles">' + shown.map(ph => {
+    const id = String(ph.id || ph.name);
+    const time = phaseTime(ph, now);
+    const counts = [];
+    const decs = list(ph.decisions).filter(x => !x.earlier).length;
+    if (decs) counts.push(plural(decs, "decision"));
+    if (list(ph.risks).length) counts.push(plural(list(ph.risks).length, "risk"));
+    if (list(ph.artifacts).length) counts.push(plural(list(ph.artifacts).length, "document"));
+    return '<button type="button" class="db-tile' + (picked === ph ? " on" : "") + '" data-tile="' + esc(id) + '" aria-pressed="' + (picked === ph) + '">' +
+      '<span class="db-tile-hd"><span class="dot ' + (ph.status === "failed" ? "crit" : "ok") + '"></span><b>' + esc(ph.name || ph.id) + '</b>' +
+        (time ? '<span class="db-time">' + esc(time) + '</span>' : "") + '</span>' +
+      (ph.headline ? '<span class="t-meta db-tile-txt">' + esc(ph.headline) + '</span>' : "") +
+      (counts.length ? '<span class="t-meta db-tile-n">' + esc(counts.join(" · ")) + '</span>' : "") +
+    '</button>';
+  }).join("") + '</div>' +
+  (picked ? '<div class="db-tilebody">' + phaseBody(d, picked) + '</div>' : '<p class="t-meta db-tilehint">Pick a phase to see what it did.</p>');
 }
 
 /* ===== the about strip ===== */
@@ -812,48 +836,69 @@ function artifactRow(d, a) {
 }
 
 function decisionLine(dx) {
-  /* The reason is kept, as a tooltip: a decision line reads as the decision alone. */
-  const why = [dx.rationale, dx.note].filter(Boolean).join(" — ");
-  return '<div class="db-line t-body"' + (why ? ' title="' + esc(why) + '"' : "") + '>' + esc(dx.decision || dx) +
+  return '<div class="db-line t-body">' + esc(dx.decision || dx) +
+    (dx.rationale ? ' <span class="dim">— ' + esc(dx.rationale) + '</span>' : "") +
+    (dx.note ? ' <span class="dim">— ' + esc(dx.note) + '</span>' : "") +
     sourceChip(dx) + triageMarks(dx) + earlierNote(dx) + '</div>';
 }
 
-/* A phase's own words only: its decisions, risks and documents are in their cards, once. */
 function phaseBody(d, ph) {
+  const decs = list(ph.decisions);
+  const risks = list(ph.risks);
   const fixes = list(ph.fixes);
+  const arts = list(ph.artifacts);
+  const absent = list(ph.absent);
   const notes = progressNotes(ph);
+  const mock = pagesOf(d).filter(p => p.phase === ph.id && p.kind === "mockups" && p.written);
+  const inMock = a => mock.some(p => a.path === mockupFolder(p.href) || String(a.path).indexOf(mockupFolder(p.href) + "/") === 0);
   return (ph.headline ? '<p class="t-body"><b>' + esc(ph.headline) + '</b></p>' : "") +
     (ph.summary && ph.status !== "skipped" ? '<p class="t-body">' + esc(ph.summary) + '</p>' : "") +
     (fixes.length ? '<div class="over">Fixed by the run</div>' + fixes.map(f => '<div class="db-line t-body">' + fixHtml(f) + '</div>').join("") : "") +
+    (decs.length ? '<div class="over">Decisions</div>' + decs.map(decisionLine).join("") : "") +
+    '<div class="over">Open questions and risks</div>' +
+    (risks.length ? byTag(risks).map(r => '<div class="db-line t-body' + (r.tag === "resolved" ? " dim" : "") + '">' + riskHtml(r) + '</div>').join("") : '<div class="db-line t-body dim">None recorded in this phase.</div>') +
+    (arts.length || absent.length || mock.length ? '<div class="over">Documents</div>' +
+      arts.filter(a => !inMock(a)).map(a => artifactRow(d, a)).join("") +
+      mock.map(p => '<div class="db-line t-body">' + pageLink(p.href, p.name) + '</div>').join("") +
+      absent.map(x => '<div class="db-line t-body dim">' + esc(fileName(x.path || x.artifact)) + ' — not produced: ' + esc(x.reason) + '</div>').join("") : "") +
     (notes.length ? '<div class="over">Skipped and sent-back groups</div>' + notes.map(n => '<div class="db-line t-body"><b>' + esc(n.kind) + '</b> — ' + esc(n.text) + '</div>').join("") : "") +
     (ph.gate ? '<div class="db-line t-body">Checkpoint: ' + esc(ph.gate.question || "") + (ph.gate.answer ? ' → <b>' + esc(ph.gate.answer) + '</b>' : "") + '</div>' : "");
 }
 
-/* One line per phase: a dot, the name, a short status; the state, progress and time as pills. */
 function phaseRow(d, ph, now) {
   const id = String(ph.id || ph.name);
   const st = ph.status || "pending";
   const waitingHere = !!(d.waiting && typeof d.waiting === "object" && d.waiting.node === ph.id);
+  const decsNow = list(ph.decisions).filter(x => !x.earlier).length;
+  const risks = list(ph.risks).length;
   const fixes = list(ph.fixes).length;
+  const arts = list(ph.artifacts).length;
   const prog = progressLine(ph);
   const time = phaseTime(ph, now);
   const dot = waitingHere ? "warn" : ({ completed: "ok", in_progress: "run", failed: "crit", skipped: "skip" }[st] || "todo");
   const meta = waitingHere ? "A checkpoint: waits for your answer in the terminal."
     : st === "skipped" ? (ph.stopped === true ? "Stopped" : "Skipped") + (ph.skip_reason ? ": " + ph.skip_reason : "")
-    : st === "completed" ? "done" : "";
-  const hasBody = fixes || ph.gate || progressNotes(ph).length || (ph.summary && st !== "skipped") || ph.headline || waitingHere;
+    : (ph.headline || "");
+  const hasBody = decsNow || list(ph.decisions).length || risks || fixes || arts || list(ph.absent).length || ph.gate || progressNotes(ph).length ||
+    (ph.summary && st !== "skipped") || ph.headline || waitingHere;
   const tags = st === "pending" && !waitingHere ? '<span class="db-tags">not started</span>' :
     '<span class="db-tags">' +
       (waitingHere ? '<span class="pill warn">waits for you</span>' : "") +
       (st === "in_progress" && !waitingHere ? '<span class="pill acc">running</span>' : "") +
       (st === "failed" ? '<span class="pill crit">failed</span>' : "") +
       (prog ? '<span class="pill ok">' + esc(prog) + '</span>' : "") +
+      (ph.attempt > 1 ? '<span class="pill">attempt ' + esc(ph.attempt) + '</span>' : "") +
+      (ph.delegation ? '<span class="pill">' + esc(ph.delegation) + '</span>' : "") +
+      (fixes ? '<span class="pill ok">' + fixes + ' fixed</span>' : "") +
+      (decsNow ? '<span class="pill acc">' + plural(decsNow, "decision") + '</span>' : "") +
+      (risks ? '<span class="pill warn">' + plural(risks, "risk") + '</span>' : "") +
+      (arts ? '<span class="pill">' + plural(arts, "document") + '</span>' : "") +
       (time ? '<span class="db-time">' + esc(time) + '</span>' : "") +
     '</span>';
   const head = '<span class="dot ' + dot + '"></span><span class="db-pw"><b>' + esc(ph.name || ph.id) + '</b>' +
     (meta ? '<span class="t-meta">' + esc(meta) + '</span>' : "") + '</span>' + tags;
   const dim = st === "skipped" || (st === "pending" && !waitingHere) ? " dim" : "";
-  if (!hasBody || (st === "skipped" && !(fixes || ph.gate))) return '<div class="db-prow' + dim + '">' + head + '</div>';
+  if (!hasBody || (st === "skipped" && !(decsNow || risks || fixes || arts || ph.gate))) return '<div class="db-prow' + dim + '">' + head + '</div>';
   const open = isOpen(ph);
   return '<div class="db-prow' + dim + (open ? " open" : "") + '" role="button" tabindex="0" aria-expanded="' + open + '" data-id="' + esc(id) + '">' + head +
     '<span class="fs-chev' + (open ? " up" : "") + '"></span></div>' +
@@ -898,9 +943,7 @@ function documentRows(d) {
 function documentsCard(d) {
   const rows = documentRows(d);
   if (!rows.length) return "";
-  const rest = rows.slice(SHOWN);
-  return '<div class="card db-docs"><div class="fs-hd"><span class="over">Documents</span><span class="t-meta fs-r">a name opens its page in a new tab</span></div>' + rows.slice(0, SHOWN).join("") +
-    (rest.length ? fold(esc(rest.length + " more"), "", rest.join(""), "db-more") : "") + '</div>';
+  return '<div class="card db-docs"><div class="fs-hd"><span class="over">Documents</span><span class="t-meta fs-r">a name opens its page in a new tab</span></div>' + rows.join("") + '</div>';
 }
 
 /* ===== the right column ===== */
@@ -922,15 +965,6 @@ function severityCounts(v) {
   for (const i of list(v.issues)) { const s = i.severity || "info"; sev[s] = (sev[s] || 0) + 1; }
   return Object.keys(sev).map(s => sev[s] + " " + s);
 }
-/* The band's verification line: the verdict, the suite line, the issue counts, and the fixes or "nothing to fix". */
-function verificationLine(v) {
-  if (!hasVerification(v)) return "";
-  const fixes = list(v.fixes).length;
-  const parts = [suiteRunText(v)].concat(severityCounts(v), [fixes ? plural(fixes, "fix", "fixes") + " applied" : "nothing to fix"]);
-  return '<div class="db-kv"><b>Verification</b>' + (v.status ? '<span class="pill ' + (VERDICT_TONE[v.status] || "") + '">' + esc(String(v.status).replace(/_/g, " ")) + '</span>' : "") +
-    '<span class="t-meta">' + esc(parts.join(" · ")) + '</span></div>';
-}
-
 function verificationCard(v) {
   if (!hasVerification(v)) return "";
   const issues = list(v.issues);
@@ -979,7 +1013,14 @@ function decisionsCard(d) {
   const byYou = counted.filter(item => item.x.by === "operator").length;
   let body;
   if (!all.length) body = '<div class="db-line t-body dim">No decisions recorded yet.</div>';
-  else {
+  else if (d.task && d.task.status === "completed") {
+    body = '<div class="db-folds">' + phases.filter(ph => list(ph.decisions).length).map(ph => {
+      const decs = list(ph.decisions);
+      const who = [];
+      for (const x of decs) { const w = SOURCE_LABEL[x.by]; if (w && who.indexOf(w.toLowerCase()) < 0) who.push(w.toLowerCase()); }
+      return fold(esc(ph.name || ph.id), esc(decs.filter(x => !x.earlier).length + (who.length ? " · " + who.join(", ") : "")), decs.map(decisionLine).join(""));
+    }).join("") + '</div>';
+  } else {
     const rest = all.slice(SHOWN);
     body = byPhase(all.slice(0, SHOWN), decisionLine) + (rest.length ? fold(esc(rest.length + " more, by phase"), "", byPhase(rest, decisionLine), "db-more") : "");
   }
@@ -1005,8 +1046,8 @@ function risksCard(d) {
 function characteristicsCard(c) {
   if (!c || typeof c !== "object" || !Object.keys(c).length) return "";
   const entries = Object.entries(c).sort(([, a], [, b]) => (b === true) - (a === true));  // detected first
-  return fold("Task characteristics", String(entries.filter(([, v]) => v === true).length) + " yes", entries.map(([k, v]) =>
-    '<div class="db-drow">' + esc(k.replace(/_/g, " ")) + '<span class="end">' + esc(v === true ? "yes" : v === false ? "no" : v) + '</span></div>').join(""), "card flat db-traits");
+  return '<div class="card db-traits"><div class="fs-hd"><span class="over">Task characteristics</span></div>' +
+    entries.map(([k, v]) => '<div class="db-drow">' + esc(k.replace(/_/g, " ")) + '<span class="end">' + esc(v === true ? "yes" : v === false ? "no" : v) + '</span></div>').join("") + '</div>';
 }
 
 function allFiles(d) {
@@ -1059,6 +1100,11 @@ function draw(d) {
   app.querySelectorAll("[data-act]").forEach(button => button.addEventListener("click", () => {
     const open = button.getAttribute("data-act") === "expand";
     app.querySelectorAll('.db-prow[role="button"]').forEach(row => toggleRow(row, open));
+  }));
+  app.querySelectorAll("[data-tile]").forEach(tile => tile.addEventListener("click", () => {
+    const id = tile.getAttribute("data-tile");
+    pickedTile = pickedTile === id ? null : id;
+    draw(lastData);
   }));
   const desc = app.querySelector(".db-descfold");
   if (desc) desc.addEventListener("toggle", () => { descOpen = desc.open; });

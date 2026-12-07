@@ -262,41 +262,8 @@ function itemsUnder(summary, heading) {
   return section.blocks.filter(block => block.type === 'list').reduce((sum, list) => sum + list.items.length, 0);
 }
 
-/**
- * The diagram blocks of a folded section, drawn open: `{diagrams, rest}` where
- * `diagrams` is their html in order and `rest` the blocks that stay in the fold.
- * A fold's diagrams sit open just above it, so the page's pictures are seen
- * without opening anything; each is shown once, there. Any page's fold may use it.
- */
-export function openDiagrams(blocks, options) {
-  const drawn = blocks.filter(block => block.type === 'code');
-  return { diagrams: blocksHtml(drawn, options), rest: blocks.filter(block => block.type !== 'code') };
-}
-
-/**
- * A closed fold for one section, `class="sp-fold"`: its title and count on the
- * summary, an anchor with the section's id at the top of the body (a link to the
- * id opens the fold, `family.js`), the body, and the section's diagrams open
- * just above it. `title` is html; `count` is shown when it is a number above 0.
- */
-export function sectionFold({ id, title, count = null, body, diagrams = '', className = 'sp-fold' }) {
-  const end = typeof count === 'number' && count > 0 ? `<span class="end">${count}</span>` : '';
-  const anchor = id ? `<span id="${escapeHtml(id)}"></span>` : '';
-  const fold = `<details class="${className}"><summary class="fold"><span class="caret">▸</span><span class="doc-w">${title}</span>${end}</summary>
-<div class="foldbody">
-${anchor}${body}
-</div>
-</details>`;
-  return diagrams ? `${diagrams}
-${fold}` : fold;
-}
-
 function summaryCard(summary, options) {
   const parts = summary.map((section, at) => {
-    if (sameHeading(section.heading.text, 'Key Decisions')) {
-      const { diagrams, rest } = openDiagrams(section.blocks, options);
-      return sectionFold({ id: section.heading.id, title: inlineHtml(section.heading.text, options), count: itemsUnder([section], 'Key Decisions'), body: blocksHtml(rest, options), diagrams });
-    }
     const heading = `<h2 class="over${at ? ' doc-sub' : ''}" id="${escapeHtml(section.heading.id)}">${inlineHtml(section.heading.text, options)}</h2>`;
     return `${heading}\n${blocksHtml(section.blocks, options)}`;
   });
@@ -310,22 +277,15 @@ function summaryCard(summary, options) {
  * opens it (`family.js`, `foldsForAnchors`), and printing opens every fold.
  */
 function detailsFold(shown, options, folded) {
-  if (!folded) return shown.map(section => blocksHtml([section.heading, ...section.blocks], options)).join('\n');
-  // Each section's diagrams sit open above the fold, under the section's title; the rest of the section folds.
-  const pictures = [];
-  const text = shown.map(section => {
-    const { diagrams, rest } = openDiagrams(section.blocks, options);
-    if (diagrams) pictures.push(`<div class="over">${inlineHtml(section.heading.text, options)}</div>\n${diagrams}`);
-    return blocksHtml([section.heading, ...rest], options);
-  }).join('\n');
+  const text = shown.map(section => blocksHtml([section.heading, ...section.blocks], options)).join('\n');
+  if (!folded) return text;
   const count = shown.length === 1 ? '1 section' : `${shown.length} sections`;
-  const fold = `<details class="fs-details">
+  return `<details class="fs-details">
 <summary class="fold"><span class="caret">▸</span><span class="doc-w">Details</span><span class="end">${count}</span></summary>
 <div class="foldbody">
 ${text}
 </div>
 </details>`;
-  return pictures.length ? `${pictures.join('\n')}\n${fold}` : fold;
 }
 
 function tilesOf({ sections, decisions, risks }) {

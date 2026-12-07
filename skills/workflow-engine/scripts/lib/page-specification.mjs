@@ -22,7 +22,7 @@
 
 import { escapeHtml } from '../../../mockup-studio/scripts/lib/render.mjs';
 import { blocksHtml, inlineHtml } from './markdown.mjs';
-import { openDiagrams, plainText, sameHeading, sectionFold } from './page.mjs';
+import { plainText, sameHeading } from './page.mjs';
 import { readSpecification } from './page-shape.mjs';
 
 const AUDITED = 'changed by the audit';
@@ -59,12 +59,6 @@ function itemHtml(item, options) {
 
 const attr = value => escapeHtml(String(value));
 
-/** The first sentence of a requirement's text, and whether more follows it. */
-function oneLine(text) {
-  const first = /^(.+?[.!?])(?=\s|$)/s.exec(text.trim());
-  return first && first[1].length < text.trim().length ? { line: first[1], more: true } : { line: text, more: false };
-}
-
 function compose(kind, { blocks, summary, others, options, run, rowOf, summaryRow }) {
   const feature = kind === 'feature-spec';
   const spec = readSpecification(kind, blocks);
@@ -93,8 +87,7 @@ function compose(kind, { blocks, summary, others, options, run, rowOf, summaryRo
     take(goalSection);
     if (spec.goal.fault) head.push(asWritten(goalSection, options, spec.goal.fault));
     else {
-      const goal = openDiagrams(goalSection.blocks, options);
-      head.push(sectionFold({ id: goalSection.heading.id, title: inlineHtml(goalSection.heading.text, options), count: goal.rest.length, body: blocksHtml(goal.rest, options), diagrams: goal.diagrams }));
+      head.push(`<section class="sp-goal">\n<h2 class="over" id="${attr(goalSection.heading.id)}">${inlineHtml(goalSection.heading.text, options)}</h2>\n${blocksHtml(goalSection.blocks, options)}\n</section>`);
     }
     rows.push({ heading: goalSection.heading, subs: [] });
   }
@@ -117,7 +110,7 @@ function compose(kind, { blocks, summary, others, options, run, rowOf, summaryRo
     band.push(`<div>\n<div class="over">Left out <span class="doc-n">${scopeOut.items.length}</span></div>\n<div class="lrows sp-out">${items.join('')}</div>\n</div>`);
   }
   if (band.length) {
-    views.push(sectionFold({ id: 'sp-scope', title: 'Scope', count: covers ? stories.length : scopeOut.items.length, body: `<div class="grid2 sp-pair sp-scope${band.length === 1 ? ' sp-one' : ''}">\n${band.join('\n')}\n</div>` }));
+    views.push(`<h2 class="t-sect" id="sp-scope">Scope</h2>\n<div class="grid2 sp-pair sp-scope${band.length === 1 ? ' sp-one' : ''}">\n${band.join('\n')}\n</div>`);
     rows.push({ heading: { id: 'sp-scope', text: 'Scope' }, subs: [], count: covers ? stories.length : scopeOut.items.length });
   }
 
@@ -153,6 +146,7 @@ function compose(kind, { blocks, summary, others, options, run, rowOf, summaryRo
         const lines = req.rows.map(row => {
           const open = sectionOf.get(row.id);
           const labels = [];
+          if (audit && audit.has(row.id)) labels.push(`<span class="pill info">${AUDITED}</span>`);
           if (row.serves === 'all') labels.push('serves <span class="pill">every story</span>');
           else if (Array.isArray(row.serves) && stories.length) {
             const links = row.serves.map(id => stories.find(story => story.id === id)).filter(Boolean).map(story => `<a href="${attr(storyHref(story))}">${escapeHtml(story.id)}</a>`);
@@ -165,17 +159,10 @@ function compose(kind, { blocks, summary, others, options, run, rowOf, summaryRo
             });
             labels.push(`<span class="fs-settle">settled in ${links.join(' ')}</span>`);
           }
-          const { line, more } = oneLine(row.text);
-          const audited = audit && audit.has(row.id) ? ` <span class="pill info">${AUDITED}</span>` : '';
-          // Everything past the one line sits in the row's own fold: the rest of its text, its labels, its section in full.
-          // The section's diagrams stay open, just above the row's fold.
-          const { diagrams, rest } = open ? openDiagrams(open.blocks, options) : { diagrams: '', rest: [] };
-          const inside = [more ? `<p class="t-body">${inlineHtml(row.text, options)}</p>` : '', labels.length ? `<div class="labels">${labels.join(' ')}</div>` : '', rest.length ? blocksHtml(rest, options) : ''].filter(Boolean).join('\n');
-          const under = inside
-            ? `<details class="fs-under"${open ? ` id="${attr(open.heading.id)}"` : ''}><summary class="over"><span class="caret">▸</span> ${open ? `Requirement <code>${escapeHtml(row.id)}</code>, in full` : 'More'}</summary>\n${inside}\n</details>`
+          const under = open
+            ? `<details class="fs-under" id="${attr(open.heading.id)}"><summary class="over"><span class="caret">▸</span> Requirement <code>${escapeHtml(row.id)}</code>, in full</summary>\n${blocksHtml(open.blocks, options)}\n</details>`
             : '';
-          const pictures = diagrams ? `<div class="fs-under"${open && !inside ? ` id="${attr(open.heading.id)}"` : ''}>${diagrams}</div>` : '';
-          return `<div class="lrow${open ? ' sp-reqopen' : ''}" id="${attr(rowId(row.id))}"><span class="id">${escapeHtml(row.id)}</span><span class="words">${inlineHtml(line, options)}${audited}</span><span class="go"></span>${pictures}${under}</div>`;
+          return `<div class="lrow${open ? ' sp-reqopen' : ''}" id="${attr(rowId(row.id))}"><span class="id">${escapeHtml(row.id)}</span><span class="words">${inlineHtml(row.text, options)}</span><span class="go"></span><div class="labels">${labels.join(' ')}</div>${under}</div>`;
         });
         requirementsCount = req.rows.length;
         const rest = [...req.rest, ...req.sections.filter(each => !req.rows.some(row => row.id === each.id)).flatMap(each => [each.heading, ...each.blocks])];
@@ -205,18 +192,14 @@ function compose(kind, { blocks, summary, others, options, run, rowOf, summaryRo
       views.push(asWritten(section, options, spec.storiesFault));
       rows.push({ heading: section.heading, subs: [] });
     } else {
-      // Each story's diagrams stay open above the closed Stories fold, under the story's name.
-      const pictures = [];
       const cards = stories.map(story => {
-        const { diagrams, rest } = openDiagrams(story.blocks, options);
-        if (diagrams) pictures.push(`<div class="over">${escapeHtml(story.name)}</div>\n${diagrams}`);
         const done = /^confirmed/i.test(story.mark);
         const extra = story.mark.replace(/^(confirmed|drafted)\s*[,;:]?\s*/i, '');
         const by = served.get(story.id) ?? [];
         const line = by.length ? by.map(id => `<a href="#${attr(rowId(id))}">${escapeHtml(id)}</a>`).join(' ') : 'none';
-        return `<article class="card flat sp-card"><div class="sp-shead"><h3 class="t-row" id="${attr(story.heading.id)}">${escapeHtml(story.name)}</h3><span class="pill ${done ? 'ok' : 'warn'}">${done ? 'confirmed' : 'drafted'}</span>${extra ? `<span class="t-meta">${escapeHtml(extra)}</span>` : ''}</div>\n${blocksHtml(rest, options)}\n${!feature && spec.requirements && !spec.requirements.fault ? `<div class="t-meta sp-served"><span>Served by requirements</span> ${line}</div>` : ''}</article>`;
+        return `<article class="card flat sp-card"><div class="sp-shead"><h3 class="t-row" id="${attr(story.heading.id)}">${escapeHtml(story.name)}</h3><span class="pill ${done ? 'ok' : 'warn'}">${done ? 'confirmed' : 'drafted'}</span>${extra ? `<span class="t-meta">${escapeHtml(extra)}</span>` : ''}</div>\n${blocksHtml(story.blocks, options)}\n${!feature && spec.requirements && !spec.requirements.fault ? `<div class="t-meta sp-served"><span>Served by requirements</span> ${line}</div>` : ''}</article>`;
       });
-      views.push(sectionFold({ id: section.heading.id, title: 'Stories', count: stories.length, body: `${spec.storiesLead.length ? `${blocksHtml(spec.storiesLead, options)}\n` : ''}<div class="sp-stories">${cards.join('\n')}</div>`, diagrams: pictures.join('\n') }));
+      views.push(`<h2 class="t-sect" id="${attr(section.heading.id)}">Stories <span class="doc-n">${stories.length}</span></h2>\n${spec.storiesLead.length ? `${blocksHtml(spec.storiesLead, options)}\n` : ''}<div class="sp-stories">${cards.join('\n')}</div>`);
       rows.push({ heading: { id: section.heading.id, text: 'Stories' }, subs: [], count: stories.length });
     }
   }
@@ -232,14 +215,12 @@ function compose(kind, { blocks, summary, others, options, run, rowOf, summaryRo
       else if (parts.length) parts[parts.length - 1].blocks.push(block);
       else intro.push(block);
     }
-    const open = [openDiagrams(intro, options), ...parts.map(part => openDiagrams(part.blocks, options))];
-    const folds = parts.map((part, at) => {
+    const folds = parts.map(part => {
       const ids = settles.get(plainText(part.heading.text).trim().toLowerCase()) ?? [];
       const end = ids.length ? `<span class="end">settles ${ids.map(id => `<a href="#${attr(rowId(id))}">${escapeHtml(id)}</a>`).join(' ')}</span>` : '';
-      return `<details class="sp-fold"><summary class="fold"><span class="caret">▸</span><span class="doc-w">${inlineHtml(part.heading.text, noLinks)}</span>${end}</summary>\n<div class="foldbody">\n<span id="${attr(part.heading.id)}"></span>\n${blocksHtml(open[at + 1].rest, options)}\n</div>\n</details>`;
+      return `<details class="sp-fold" id="${attr(part.heading.id)}"><summary class="fold"><span class="caret">▸</span><span class="doc-w">${inlineHtml(part.heading.text, noLinks)}</span>${end}</summary>\n<div class="foldbody">\n${blocksHtml(part.blocks, options)}\n</div>\n</details>`;
     });
-    const body = `${open[0].rest.length ? `${blocksHtml(open[0].rest, options)}\n` : ''}<div class="sp-folds">${folds.join('')}</div>`;
-    views.push(sectionFold({ id: tech.heading.id, title: inlineHtml(tech.heading.text, options), count: parts.length, body, diagrams: open.map(each => each.diagrams).filter(Boolean).join('\n') }));
+    views.push(`<h2 class="t-sect" id="${attr(tech.heading.id)}">${inlineHtml(tech.heading.text, options)}${parts.length ? ` <span class="doc-n">${parts.length}</span>` : ''}</h2>\n${intro.length ? `${blocksHtml(intro, options)}\n` : ''}<div class="sp-folds">${folds.join('')}</div>`);
     rows.push({ heading: tech.heading, subs: [], count: parts.length });
   }
 
@@ -247,9 +228,8 @@ function compose(kind, { blocks, summary, others, options, run, rowOf, summaryRo
   const success = find('Success Criteria');
   if (success) {
     consumed.add(success);
+    views.push(blocksHtml([success.heading, ...success.blocks], options));
     const items = success.blocks.filter(block => block.type === 'list').reduce((sum, list) => sum + list.items.length, 0);
-    const done = openDiagrams(success.blocks, options);
-    views.push(sectionFold({ id: success.heading.id, title: inlineHtml(success.heading.text, options), count: items, body: blocksHtml(done.rest, options), diagrams: done.diagrams }));
     rows.push({ heading: success.heading, subs: [], count: items });
   }
 
