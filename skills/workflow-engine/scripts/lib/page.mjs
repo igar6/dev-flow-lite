@@ -45,8 +45,6 @@ export const PAGE_NAMES = Object.freeze({
   'design-decisions.md': 'Design decisions',
   'implementation-plan.md': 'Implementation plan',
   'implementation-verification.md': 'Verification report',
-  'e2e-verification-report.md': 'Browser check report',
-  'visual-fidelity.md': 'Visual fidelity',
   'alternatives.md': 'Alternatives',
   'product-brief.md': 'Product brief',
   'research-report.md': 'Research report',

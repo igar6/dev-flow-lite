@@ -1,6 +1,6 @@
 %% generated from the workflow definition — regenerate, do not edit
 %% workflow: development
-%% graph_hash: sha256:98a399e1d0a36494702f99910408369891d84f9f0c8e1995d1259d7932753df0
+%% graph_hash: sha256:7f7a62e3121f84b67ab45d35e2e8c743e2306a46eab36e8d083824ca7bb6a59f
 
 flowchart TD
   n_intake["Intake<br/>intake<br/>direct:intake"]
@@ -15,9 +15,7 @@ flowchart TD
   n_implementation["Implementation<br/>implementation<br/>skill:implementation-plan-executor"]
   n_tdd_green{"Passing test<br/>tdd-green<br/>direct:tdd-green<br/>when: ${gap-analysis.values.has_reproducible_defect}"}
   n_verification["Verification<br/>verification<br/>skill:implementation-verifier"]
-  n_verification_approval{{"Approve verification<br/>verification-approval<br/>gate<br/>Verification complete. Continue?<br/>continue-past-verification: continue, continue-to-browser-checks: continue, fix-findings: revise → verification, stop-development: stop"}}
-  n_e2e_verification{"Browser checks<br/>e2e-verification<br/>agent:e2e-test-verifier<br/>when: ${verification-approval.values.browser_tests_enabled}"}
-  n_e2e_approval{{"Approve browser checks<br/>e2e-approval<br/>gate<br/>E2E verification complete. Continue?<br/>continue-past-e2e: continue, stop-development: stop<br/>when: ${verification-approval.values.browser_tests_enabled}"}}
+  n_verification_approval{{"Approve verification<br/>verification-approval<br/>gate<br/>Verification complete. Continue?<br/>continue-past-verification: continue, fix-findings: revise → verification, stop-development: stop"}}
   n_finalization["Finalization<br/>finalization<br/>direct:finalization"]
   n_intake --> n_gap_analysis
   n_gap_analysis --> n_tdd_red
@@ -31,8 +29,6 @@ flowchart TD
   n_implementation --> n_tdd_green
   n_tdd_green --> n_verification
   n_verification --> n_verification_approval
-  n_verification_approval --> n_e2e_verification
-  n_e2e_verification --> n_e2e_approval
-  n_e2e_approval --> n_finalization
-  class n_tdd_red_approval,n_mockup_approval,n_planning_approval,n_planning_approval_publish,n_verification_approval,n_e2e_approval gate
-  class n_tdd_red,n_tdd_red_approval,n_ui_mockups,n_mockup_approval,n_planning_approval,n_planning_approval_publish,n_tdd_green,n_e2e_verification,n_e2e_approval conditional
+  n_verification_approval --> n_finalization
+  class n_tdd_red_approval,n_mockup_approval,n_planning_approval,n_planning_approval_publish,n_verification_approval gate
+  class n_tdd_red,n_tdd_red_approval,n_ui_mockups,n_mockup_approval,n_planning_approval,n_planning_approval_publish,n_tdd_green conditional

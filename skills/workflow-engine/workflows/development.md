@@ -107,11 +107,6 @@ The two declared guards:
   mockups directory was not already populated by the intake ingest. Say in this
   node's summary which of the two clauses settled it.
 
-**Seed the optional-verification default** from the characteristics: a UI-heavy
-task seeds browser tests on. Command flags override the seed. The key is
-`orchestrator.options.e2e_enabled`, by that exact name; it only shapes the
-recommendation `verification` makes.
-
 **Asks.** Two kinds of question, in one request: the clarifications and the
 scope decisions.
 
@@ -444,8 +439,7 @@ them: write `orchestrator.options.skip_test_suite` as true, by that exact
 name, because the full suite already ran during implementation; the
 verification's fix loop clears it the moment a fix changes code. The reviews
 are not chosen: verification always runs the tests and the project's other
-checks and its reviews. The browser checks are decided at
-`verification-approval`. No gate follows this step: verification starts at
+checks and its reviews. No gate follows this step: verification starts at
 once.
 
 **Summary.** The `headline` gives what landed and how the tests stand ("All
@@ -547,23 +541,9 @@ itself: `not_run`, or not recorded, and it recommends neither continue. Each
 done-when line of the task the verification could not confirm with evidence is
 an `open` risk naming the line ("Not confirmed: <the line>"); with any such
 line, or when the loop ended undecided, `recommends` is
-`{option: null, reason}` saying how many or that the loop ended undecided, and
-the browser-checks recommendation below goes into that reason instead ("Two
-done-when lines are not confirmed; the browser checks would drive the new page").
-
-Otherwise, recommend whether the browser checks run. When the session has no browser
-tool (print `node ${CLAUDE_PLUGIN_ROOT}/skills/workflow-engine/scripts/workflow.mjs reference --at="skills/orchestrator-framework/references/browser-tools.md § When there is none"`), recommend `continue-past-verification`
-whatever the input or seed says, its reason that reference's no-browser warning,
-which the brief carries before the choice; picking the browser checks anyway
-still runs them, and they report that they could not. Otherwise: a set
-browser-tests input's reason is "Asked for when the run started" or "Declined
-when the run started", and the gate is still asked. Unset, and the gap analysis recorded the task as not
-UI-heavy: recommend `continue-past-verification`, reason "This change has no
-user interface". Otherwise follow the seed `orchestrator.options.e2e_enabled`:
-true recommends `continue-to-browser-checks`, false or absent
-`continue-past-verification`, each with its reason in the change's own terms
-("The change adds a page; driving it in a browser catches what the reviews
-cannot"). The seed is never mirrored from the gate's answer.
+`{option: null, reason}` saying how many or that the loop ended undecided
+("Two done-when lines are not confirmed"). Otherwise it recommends
+`continue-past-verification`.
 
 **Re-run.** The gate's `fix-findings` sent the run back, and its note says what
 to fix first. Hand the note to the verifier word for word, as its `note`: the
@@ -575,58 +555,12 @@ unless the note reopens it. Say in the summary what the note's fixes changed.
 **Budget.** Fix the failing tests and re-run, three times over, before asking
 the operator how to proceed.
 
-## `e2e-verification`
-
-**Does.** It drives a live browser through the running application and
-collects evidence; no browser test files are written. Hand it the `run-context`
-output.
-
-With the mockup directory the agent also writes the structural visual-fidelity
-comparison `verification/visual-fidelity.md`, which is informational and never
-decides whether this node succeeded. Decide by the design index, not the
-folder: the mockup reference resolves to its declared path even when the mockup
-stretch was skipped, and the folder can hold only a decision or a brief. A
-mockup turn and an intake that imported a page or recorded a link both write
-the index. When `analysis/design-context/INDEX.md` does not exist, pass no
-mockup directory.
-
-Pass the command it brings screenshots into the run with, as `import_command`:
-the engine's `import` verb with this run's `--state` and
-`--to=verification/screenshots`, written out whole with the plugin root as an
-absolute path, so the delegate adds one `--from` per screenshot and never
-copies through the shell. That folder is a declared output of this step: every
-capture the report cites is in it when the step ends, the mockup captures in
-`mockups/` inside it. Pass the browser tools reference as `browser_tools`,
-its absolute path under the plugin root; the delegate picks the session's
-browser tool from it.
-
-Read the verifier's structured result, never its prose: `verdict` is the
-verdict the summary reports; `status: failed`, with `verdict: null`, means the
-verification could not run, which is a finding (the budget below). The engine
-draws its reports' pages; a `companion-missing:` line is recovered as the engine's
-`references/writing-state.md` § *A missing page* says.
-
-**Summary.** The `headline` gives the verdict and the scenario counts ("Browser
-checks pass: 9 of 10 scenarios, one failing on the empty board"). In `summary`,
-the verdict, the scenario counts — run, passed, failed — and, when the
-visual-fidelity report was written, how closely the screens match the mockups.
-In `risks`, each failed scenario as `open`, its `change` the fix it calls for; a
-scenario that could not run for a reason outside this change, such as a missing
-test account, as a `followup`. A session with no browser tool is the same kind
-of reason: the delegate returns `status: failed` with the no-browser warning,
-and the node completes with that warning as one `followup` risk, the headline
-saying the browser checks did not run and why — never a defect of the change.
-Its `absent` then names `e2e` and `screenshots`, neither of which was written.
-
-**Budget.** None: a browser session that cannot be established is reported as
-a finding rather than retried blindly.
-
 ## `finalization`
 
 **Does.** It always runs and ends the workflow.
 
 1. **Inventory the outputs**: the specification, the plan and the
-   verification report always; the TDD gate artifacts, the mockups and their index, and the browser reports
+   verification report always; the TDD gate artifacts and the mockups and their index
    when the stretches that produce them ran. Say plainly which stretches were skipped and why. Take the
    inventory from disk: `run-complete` names a declared artifact or page that never reached it,
    and any path a summary lists beyond the declarations is checked too (the engine's *Recording
@@ -638,12 +572,9 @@ a finding rather than retried blindly.
    `stage: wrap-up`. Sources: the specification, the plan, the work log, the
    verification report, the three review reports in `verification/`
    (`spec-conformance-review.md`, `code-risk-review.md`, `simplicity-review.md`,
-   each with its latest re-check when one exists), and the browser check reports
-   when they are on disk. The suite is the run's pages: the specification, the
-   plan, the verification report and the browser checks, by their `.html` pages
-   where written. It is written here, not before the verification approval,
-   because only here is every source on disk — the browser checks and the user
-   guide come after that gate — and the merge decision it serves is made once
+   each with its latest re-check when one exists). The suite is the run's pages: the specification, the
+   plan and the verification report, by their `.html` pages
+   where written. It is written here, at the end, because the merge decision it serves is made once
    the run ends. The executive summary: what was built, which task groups
    landed, the verification verdict with any issues left open, and the risk
    level the gap analysis recorded; the explainer, when written, is named first

@@ -26,7 +26,7 @@ able to write:
   `<run>.failed-<digits>` (a rolled-back copy) is not a run: no listing names it and
   `resume-check` refuses it. The four **open
   maps** under `orchestrator:` — `options`, `task_ids`, `auto_fix_attempts`, `skipped_phases`
-  — merge key by key instead: a write recording `browser_tests_enabled` leaves an `html_output` an
+  — merge key by key instead: a write recording `skip_test_suite` leaves an `html_output` an
   earlier node set alone. `task.status` is the writer's at the freeze, which records
   `in_progress` — as does the first write that moves a node off `pending`, for a state frozen
   without one — when the status is absent or `pending`; a status already set otherwise, or one

@@ -195,7 +195,7 @@ reviewers' shared contract is
       process an agent's reply named as started and not stopped is one line here: what it runs,
       its pid and port, and which agent left it.
     - **Checks** — one table, one row per check (tests, the project's other checks, each
-      review, visual fidelity when `verification/visual-fidelity.md` exists, report-only):
+      review):
       the check, ✓ / ✗, and a few words — a failure marked as the change's or the base's too.
       A failure in `on_base` never fails the run.
     - **Open issues** — the issues still open, one line each: its `findings.json` number,

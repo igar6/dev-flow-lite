@@ -143,7 +143,7 @@ from it, for a reader to open in a browser:
 ```yaml
 html_companions:
   specification: [spec]
-  e2e-verification: [e2e, fidelity]
+  verification: [report]
 ```
 
 Keys are node ids; values list the node's artifact keys, the names under `outputs.artifacts`.
@@ -177,7 +177,7 @@ brief:
   specification:
     absent: {technical_clarifications: "Written only when clarifications were needed."}
   verification:
-    recommends: {browser_tests_flag: {"yes": continue-to-browser-checks, "no": continue-past-verification}}
+    budget: 3
 ```
 
 Keys are node ids; each entry holds any of these keys:

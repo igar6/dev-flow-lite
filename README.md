@@ -56,7 +56,7 @@ Workflows pause at checkpoints for your decisions and save their state in the ta
 ## Requirements
 
 - **Node.js 20 or newer** is required. Every workflow runs on the workflow engine, which needs it; without Node.js, a workflow command stops before it creates a task folder and says why. The plugin's hooks run on it too.
-- **A browser tool is your choice.** The plugin ships none. The optional browser steps of the development workflow — browser checks, which the run offers you during verification — and looking at the HTML mockups use whichever one your session has, in this order of preference: `playwright-cli`, a Playwright MCP server you configured, Claude in Chrome, or the built-in browser of the Claude desktop app. Without one, a workflow says so where it would offer a browser step and carries on: browser checks off, mockups as ASCII or a gallery file you open yourself.
+- **A browser tool is your choice.** The plugin ships none. Looking at the HTML mockups uses whichever one your session has, in this order of preference: `playwright-cli`, a Playwright MCP server you configured, Claude in Chrome, or the built-in browser of the Claude desktop app. Without one, the mockups come as ASCII or a gallery file you open yourself.
 
 ## Hooks
 

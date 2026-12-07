@@ -102,11 +102,10 @@ lines below, because a later step reads from it; never write a `disable` without
 
 | Remove | `disable:` | `tune:` it needs |
 |---|---|---|
-| UI mockups | `ui-mockups`, `mockup-approval` | `specification.with.design_index: "${intake.artifacts.design_index}"`, and, while the browser checks stay, `e2e-verification.with.design_context: null` |
-| Browser checks | `e2e-verification`, `e2e-approval` | none |
+| UI mockups | `ui-mockups`, `mockup-approval` | `specification.with.design_index: "${intake.artifacts.design_index}"` |
 | The failing test written first (bug fixes) | `tdd-red`, `tdd-red-approval`, `tdd-green` | none |
 
-With both mockups and browser checks removed, only the `specification` tune is written. Merge into
+Merge into
 an existing overlay: union the `disable` lists, keep every other key as it is. Turning a step back
 on removes its ids and their tunes; an overlay left with nothing in it but `extends` and `version`
 is deleted.
@@ -121,8 +120,8 @@ that the removed steps' titles and outputs no longer show: they are expected.
 | Continue a checkpoint without asking | `config.yml` → `workflows.development.auto_continue` | a list of gate ids |
 
 Only a gate with one plain continue may be listed. In development that is `planning-approval`
-(and `tdd-red-approval`, `mockup-approval`, `e2e-approval` when those steps run).
-`verification-approval` chooses between two ways on and is always asked, as is
+(and `tdd-red-approval`, `mockup-approval` when those steps run).
+`verification-approval`, which can send the run back to fix findings, is always asked, as is
 `planning-approval-publish`, which grants a push. Before listing `planning-approval`, say that
 the plan is then built without anyone reading it.
 

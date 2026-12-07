@@ -58,7 +58,7 @@ has one, starts with the words that tell it from the question's other options, b
 wording it shares with them: "Keep their own sessions, and look again later" against "Run them
 inside the step's session" — never two options that open with the same words and differ only at
 their ends, which a reader scanning the list takes for the same option. A short shared verb whose
-next word already differs ("Continue to the browser checks" / "Continue without browser checks") is
+next word already differs ("Continue to the specification" / "Continue without mockups") is
 fine; a shared clause is not. Only the opening is governed: an option may still bundle several
 decisions. This holds for every option a person reads — a gate label in a definition, a question
 asked in session. A set whose two options of one question share their first
@@ -110,9 +110,9 @@ question, with the same options, in the same turn:
 > STOP and write it first.
 
 **Ask only what the run does not know.** A question whose answer earlier phases already
-recorded — visual assets or browser checks for a change the analysis found has no user
+recorded — visual assets for a change the analysis found has no user
 interface — is not asked: say the answer in one line where the question would have been
-("Browser verification: off — this change has no user interface") and record it as a settled
+("UI mockups: off — this change has no user interface") and record it as a settled
 one, as the sort below says.
 
 **A fact is what no answer would change.** The test is one question: would a different answer
@@ -596,7 +596,7 @@ recommends.
 list:
 
 ```
-{decision: "Browser tests off", by: default, question_id: browser-tests}
+{decision: "UI mockups off", by: default, question_id: ui-mockups}
 ```
 
 `question_id` is the id the node's *Without question sets* line names, and `decision` is the

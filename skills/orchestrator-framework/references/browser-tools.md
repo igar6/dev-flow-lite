@@ -2,7 +2,7 @@
 
 The plugin ships no browser tool. Driving a browser is the user's choice: a step that needs one
 uses whatever the session has, and a session with none is told so and carries on without it.
-This file is the one place that says how; the browser checks, the mockup gallery and
+This file is the one place that says how; the mockup gallery and
 the pictures of a mockup version, beside the gallery, point here.
 
 ## What a step needs
@@ -62,8 +62,7 @@ step's report and never committed with the step's work.
 
 ## Screenshots
 
-Each step names its own screenshot folder in the run (the browser checks use
-`verification/screenshots/`). A screenshot goes
+Each step names its own screenshot folder in the run. A screenshot goes
 there one of two ways:
 
 - **The tool takes a path** (`playwright-cli`): save it straight into the folder, by absolute path.
@@ -88,7 +87,7 @@ reported, or the one the step chose, is the file.
 ## When there is none
 
 A session with no browser tool is not a failure of the run. Where a browser step would be
-offered — the browser checks, the HTML mockup look and pictures — say so
+offered — the HTML mockup look and pictures — say so
 plainly before the choice, in this shape:
 
 > No browser tool in this session, so <the step> cannot drive a browser. Any one of these adds
@@ -99,7 +98,6 @@ The browser-less path, per step:
 
 | Step | Without a browser tool |
 |---|---|
-| Browser checks | Recommend continuing without them. Chosen anyway, the step reports that it could not run, as a follow-up rather than a defect of the change |
 | Mockup look and pictures | HTML mockups still render: the look is skipped, no pictures are taken and the version is published and says so; the turn opens the gallery in the user's default browser when they are at the terminal, and names its path either way. ASCII mockups in the terminal are the alternative |
 
 A question that carries the warning offers real choices: each one changes what the run does next.

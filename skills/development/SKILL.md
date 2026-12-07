@@ -27,16 +27,13 @@ link and the first phase, composed from the lines the freeze prints first, the p
 printed. The terminal collapses that output, so the banner is not on screen until you write it;
 before the next call, check that you did (engine Step 4).
 
-- **The flags are inputs of the definition**, handed to the engine as such: `--context=PATH` is `context`, a context pack the intake copies in; `--architecture=PATH` is `architecture`; `--e2e` and `--no-e2e`
-  are `browser_tests: yes` and `browser_tests: no`; `--sequential` is `sequential: true`; `--publish` is
+- **The flags are inputs of the definition**, handed to the engine as such: `--context=PATH` is `context`, a context pack the intake copies in; `--architecture=PATH` is `architecture`; `--sequential` is `sequential: true`; `--publish` is
   `publish: true`, which makes the plan checkpoint the one whose continue also pushes the branch
   and opens a pull request when the run finishes; `--max-groups=N` is `max_task_groups: N`, the most task groups the plan may have (unset, the
   project's `.maister/config.yml` `workflows.development.max_task_groups` decides, else 4); `--part=NAME` is `part`, the name of the part
   this run builds when it is one part of a larger delivery, which that checkpoint's question
   then names. A flag that was not
-  passed supplies no input, and the step that owns the choice asks it. The browser checks are
-  decided at the gate before them, which is always asked, so `browser_tests` sets which continue
-  that gate recommends rather than skipping a question. The specification and the plan
+  passed supplies no input, and the step that owns the choice asks it. The specification and the plan
   are written in one step and approved together; there is no separate specification audit. There is no task-type
   flag: the analysis finds whether the task fixes a reproducible defect. An invocation with no
   description takes it from the conversation.
