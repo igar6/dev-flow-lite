@@ -816,6 +816,16 @@ function figures(d, now) {
   return '<div class="figs">' + out.map(f => '<div class="fig' + (f[2] ? " " + f[2] : "") + '"><b>' + esc(f[0]) + '</b><span>' + esc(f[1]) + '</span></div>').join("") + '</div>';
 }
 
+/* A headline the engine cut at its 120 characters ends in "…": shown up to its last whole clause instead, when one is long enough. */
+function whole(text) {
+  const t = String(text || "").trim();
+  if (!t.endsWith("…")) return t;
+  const body = t.slice(0, -1).trimEnd();
+  let at = -1;
+  for (const mark of ["; ", ". ", ": ", ", ", " — ", " - "]) at = Math.max(at, body.lastIndexOf(mark));
+  return at >= body.length * 0.4 ? body.slice(0, at).replace(/[\s;:,.—-]+$/, "") : t;
+}
+
 /* What the hero says, by the moment: stopped, done, a checkpoint waits, a phase runs, nothing started. */
 function heroText(d, now) {
   const t = d.task || {};
@@ -823,7 +833,7 @@ function heroText(d, now) {
   const count = doneCount(phases) + " of " + phases.length + " phases";
   if (t.status === "stopped" || t.status === "failed") {
     const failed = phases.find(p => p.status === "failed");
-    if (failed) return { chip: "Stopped", tone: "crit", title: failed.name + " failed", lead: failed.headline || "", meta: count };
+    if (failed) return { chip: "Stopped", tone: "crit", title: failed.name + " failed", lead: whole(failed.headline), meta: count };
     const first = phases.findIndex(p => p.stopped === true);
     const at = first < 0 ? null : phases.slice(0, first).filter(p => p.status === "completed").pop();
     return { chip: "Stopped", tone: "crit", title: at ? "Stopped after " + (at.name || at.id) : "Stopped", lead: at && stopAnswer(at) ? "Answered: " + stopAnswer(at) : "", meta: count };
@@ -831,7 +841,7 @@ function heroText(d, now) {
   if (t.status === "completed") {
     const ended = phases.map(p => stampOf(p.completed)).filter(x => x !== null);
     const outcome = phases.filter(p => p.status === "completed" && p.headline).pop();
-    return { chip: "Done", tone: "ok", title: outcome ? outcome.headline : (t.title || "Done"),
+    return { chip: "Done", tone: "ok", title: outcome ? whole(outcome.headline) : (t.title || "Done"),
       meta: ended.length ? "finished " + fmtWhen(new Date(Math.max.apply(null, ended)).toISOString()) : "" };
   }
   const waiting = d.waiting && typeof d.waiting === "object" ? d.waiting : null;
@@ -917,7 +927,7 @@ function phaseDetail(d, ph, now) {
     '<div class="pd-top"><button type="button" class="back" data-ph="">← Whole run</button>' +
       '<span class="pd-meta">' + esc(state) + (time ? ", " + esc(time) : "") + (ph.attempt > 1 ? ", attempt " + esc(ph.attempt) : "") + '</span></div>' +
     '<h2 class="pd-name">' + esc(ph.name || ph.id) + '</h2>' +
-    (ph.headline ? '<p class="pd-head">' + esc(ph.headline) + '</p>' : "") +
+    (ph.headline ? '<p class="pd-head">' + esc(whole(ph.headline)) + '</p>' : "") +
     (ph.summary && st !== "skipped" ? '<p class="pd-sum">' + esc(ph.summary) + '</p>' : "") +
     (ph.skip_reason ? '<p class="pd-sum">Skipped: ' + esc(ph.skip_reason) + '</p>' : "") +
     (ph.gate && ph.gate.question ? '<div class="qa"><span>Asked</span><p>' + esc(ph.gate.question) + '</p>' + (ph.gate.answer ? '<span>You answered</span><p><b>' + esc(ph.gate.answer) + '</b></p>' : "") + '</div>' : "") +
