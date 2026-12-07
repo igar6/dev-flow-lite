@@ -330,6 +330,9 @@ function phasesOf(state, icons, titles, labels, gates, progress, declared, verif
     // distinguishable from one that hints `plan`.
     if (Object.hasOwn(icons, id) && ICON_HINTS.includes(icons[id])) phase.icon_hint = icons[id];
     phase.status = status;
+    // Additive, and only on a checkpoint: the page draws the time a person took
+    // to answer apart from the time the run worked.
+    if (node.kind === 'gate') phase.checkpoint = true;
     // Additive, and only on a node recorded stopped, which the mirror shows
     // as skipped: the page names it "Stopped".
     if (node.status === 'stopped') phase.stopped = true;
