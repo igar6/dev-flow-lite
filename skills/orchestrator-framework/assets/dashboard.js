@@ -568,7 +568,7 @@ function fmtClock(value) {
 function fmtSpan(ms) {
   if (!(ms >= 0)) return null;
   const m = Math.floor(ms / 60000);
-  if (m < 1) return "under a minute";
+  if (m < 1) return "<1 min";
   if (m < 60) return m + " min";
   return Math.floor(m / 60) + " h" + (m % 60 ? " " + (m % 60) + " min" : "");
 }
