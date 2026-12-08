@@ -933,6 +933,9 @@ function phaseDetail(d, ph, now) {
     (ph.gate && ph.gate.question ? '<div class="qa"><span>Asked</span><p>' + esc(ph.gate.question) + '</p>' + (ph.gate.answer ? '<span>You answered</span><p><b>' + esc(ph.gate.answer) + '</b></p>' : "") + '</div>' : "") +
     (st === "in_progress" ? waveParts(d, ph) : "") +
     (docs.length ? '<div class="pd-docs">' + docs.map(p => pageLink(p.href, p.name)).join("") + '</div>' : "") +
+    /* a diagrams page is shown in place, so the drawing sits beside the summary */
+    docs.filter(p => /diagrams\.html(#|$)/.test(p.href)).map(p =>
+      '<iframe class="pd-frame" src="' + esc(p.href) + '" title="' + esc(p.name) + '" loading="lazy" style="width:100%;height:640px;border:1px solid var(--border);border-radius:8px;margin-top:12px;background:var(--surface);resize:vertical"></iframe>').join("") +
     (fixes.length ? '<h3 class="h3">Fixed by the run</h3><ul class="items">' + fixes.map(f => '<li class="it"><div class="it-t">' + fixHtml(f) + '</div></li>').join("") + '</ul>' : "") +
     (notes.length ? '<h3 class="h3">Skipped and sent-back groups</h3><ul class="items">' + notes.map(n => '<li class="it"><div class="it-t"><b>' + esc(n.kind) + '</b> ' + esc(n.text) + '</div></li>').join("") + '</ul>' : "") +
   '</div>';

@@ -826,7 +826,8 @@ function sectionBody(id, model) {
     const control = `<span class="cfg-step"><button type="button" data-k="maxGroups" data-step="-1" aria-label="One fewer">&minus;</button><input type="number" inputmode="numeric" min="${facts.maxGroups.min}" max="${facts.maxGroups.max}" data-k="maxGroups" aria-label="Implementer agents per plan"><button type="button" data-k="maxGroups" data-step="1" aria-label="One more">+</button></span>`;
     return [
       '<div class="cfg-rows">',
-      row('maxGroups', 'Implementer agents per plan', 'The most task groups a plan may have; each group gets its own agent.', can('maxGroups') ? control : readOnly(), can('maxGroups') ? '' : ro),
+      row('maxGroups', 'Implementer agents per plan', 'The most task groups a plan may have; each group gets its own agent.', can('maxGroups') ? control : readOnly(),
+        `<div class="cfg-sub t-meta">Groups with no dependency between them run side by side, so more agents can finish sooner, but each agent starts cold and adds cost; fewer agents mean bigger groups that run one after another.</div>${can('maxGroups') ? '' : ro}`),
       row('sequential', 'One group at a time', 'Run the groups one after another instead of side by side.', '<span class="pill">Per run</span>',
         '<div class="cfg-sub t-meta">No setting holds this: start a run with <code>/dev-flow-lite:development --sequential</code>.</div>'),
       row('budget', 'Implementer ceiling and budget', 'The strongest model a retried group may climb to, and how many groups may use it.', '<span class="pill">Terminal</span>',

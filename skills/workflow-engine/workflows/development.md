@@ -252,10 +252,19 @@ alters — each under its own heading with two or three lines on what it shows.
 Draw what the task changes against what exists; mark new parts as new. No image
 rendering.
 
+**Nothing to draw.** A diagram earns its place only when the change adds a
+component, changes how components connect, or adds or alters a flow. When it
+does none of these (a text change, a fix inside one function, a setting's
+wording), write no diagram: the document is the summary-contract head and then
+two sentences under `## Nothing to draw`, saying that the change adds no part
+and no flow, and why (what it touches instead). Never draw a one-box diagram
+just to have one.
+
 **Asks.** Nothing.
 
-**Summary.** The `headline` names the views drawn; `summary` what they show and
-any part of the design still uncertain, each such part an `open` risk.
+**Summary.** The `headline` names the views drawn, or says there was nothing to
+draw and why; `summary` what they show and any part of the design still
+uncertain, each such part an `open` risk.
 
 **Approval.** `arch-approval` is asked only when `arch_approval: true` is also
 set; otherwise the run goes on to the specification. The specification reads the

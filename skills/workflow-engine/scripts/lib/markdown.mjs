@@ -27,12 +27,14 @@
  *   {type: 'list', ordered, start, tight, items: [{task, blocks}]}
  *                                      (task: null, 'open', 'done' or 'struck')
  *   {type: 'table', align, head, rows} (align: null, 'left', 'center' or 'right')
- *   {type: 'code', text}               (every character kept)
+ *   {type: 'code', text, lang?}        (every character kept; lang: a fence's info word;
+ *                                      a mermaid fence is drawn as SVG by mermaid-svg.mjs)
  *   {type: 'quote', blocks}
  *   {type: 'rule'}
  */
 
 import { escapeHtml } from '../../../mockup-studio/scripts/lib/render.mjs';
+import { renderMermaid } from './mermaid-svg.mjs';
 
 /** The mark a paragraph carries where a line breaks: a private-use character no document holds. */
 const BREAK = '';
@@ -236,13 +238,14 @@ function parseBlocks(lines) {
       blocks.push({ type: 'code', text: code.join('\n') });
       continue;
     }
+    const fenceInfo = FENCE.exec(line)?.[3].trim().split(/\s+/)[0] || null;
     const fence = fenceOf(line);
     if (fence) {
       const code = [];
       i += 1;
       while (i < lines.length && !isFenceClose(lines[i], fence)) code.push(stripIndent(lines[i++], fence.indent));
       i += 1;
-      blocks.push({ type: 'code', text: code.join('\n') });
+      blocks.push(fenceInfo ? { type: 'code', text: code.join('\n'), lang: fenceInfo } : { type: 'code', text: code.join('\n') });
       continue;
     }
     const heading = HEADING.exec(line);
@@ -634,8 +637,11 @@ function blockHtml(block, options, bare) {
       const rows = block.rows.map(row => `<tr>${row.map((cell, at) => `<td${style(at)}>${inlineHtml(cell, options)}</td>`).join('')}</tr>`);
       return `<div class="scrollbox"><table class="doc-tbl">\n<thead><tr>${head}</tr></thead>\n<tbody>\n${rows.join('\n')}\n</tbody></table></div>`;
     }
-    case 'code':
+    case 'code': {
+      const svg = block.lang === 'mermaid' ? renderMermaid(block.text) : null;
+      if (svg) return `<figure class="md-diagram" style="margin:12px 0;padding:12px;background:var(--surface);border:1px solid var(--border);border-radius:8px;overflow-x:auto">${svg}</figure>`;
       return `<pre class="diagram bf-diagram"><code>${escapeHtml(block.text)}</code></pre>`;
+    }
     case 'quote':
       return `<blockquote class="why">\n${blocksHtml(block.blocks, options)}\n</blockquote>`;
     case 'rule':
