@@ -18,7 +18,7 @@
 .fam.dark {
   --bg:#111418; --surface:#1a1f26; --surface-2:#232932; --surface-hover:#1e242c; --border:#2e3640;
   --text:#e6e9ee; --dim:#9aa4b2; --faint:#6b7480;
-  --accent:#818cf8; --accent-soft:#26294a; --on-accent:#111418;
+  --accent:#7c9cf8; --accent-soft:#1f2a44; --on-accent:#111418;
   --ok:#4ade80; --ok-soft:#11291a; --warn:#fbbf24; --warn-soft:#2e2410;
   --crit:#f87171; --crit-soft:#321616; --info:#60a5fa; --info-soft:#15233a;
   --stage:#0c0c0e;
