@@ -857,7 +857,6 @@ function sectionBody(id, model) {
       row('mockupsOff', 'UI mockups', 'Draw screens before the specification.', steps ? seg('mockupsOff', [['false', 'When needed'], ['true', 'Never']]) : readOnly(), steps ? '' : ro),
       row('tddOff', 'Failing test first', 'For a bug, write a test that fails before fixing it.', steps ? seg('tddOff', [['false', 'When needed'], ['true', 'Never']]) : readOnly(), steps ? '' : ro),
       row('archStep', 'Architecture diagrams', 'Draw Mermaid architecture diagrams before the specification.', can('archStep') ? seg('archStep', [['false', 'Off'], ['true', 'On']]) : readOnly(), can('archStep') ? '' : ro),
-      row('archApproval', 'Approve the diagrams', 'Stop after the diagrams so you can approve them. Only when the diagrams are on.', can('archApproval') ? seg('archApproval', [['false', 'No checkpoint'], ['true', 'Ask me']]) : readOnly(), can('archApproval') ? '' : ro),
       '</div>',
       '<p class="t-meta cfg-foot">UI mockups and the failing test are saved in <code>.maister/workflows/development.overlay.yml</code>; the diagrams in <code>.maister/config.yml</code>.</p>',
     ].join('');
@@ -867,6 +866,7 @@ function sectionBody(id, model) {
     const rows = GATES.map(gate => row(`gate:${gate.id}`, gate.label, '',
       gates ? seg(`gate:${gate.id}`, [['false', 'Ask me'], ['true', 'Continue on its own']]) : readOnly(),
       gate.id === 'planning-approval' && gates ? sub('gate:planning-approval', 'The plan is then built without anyone reading it.') : gates ? '' : ro));
+    rows.push(row('archApproval', 'Approve the diagrams', 'Only when the architecture diagrams are on.', can('archApproval') ? seg('archApproval', [['true', 'Ask me'], ['false', 'Continue on its own']]) : readOnly(), can('archApproval') ? '' : ro));
     rows.push(row('verification', 'Approve the verification', 'It can send the run back to fix findings, so it is always asked.', '<span class="pill">Always asked</span>'));
     return `<div class="cfg-rows">${rows.join('')}</div>`;
   }
