@@ -3774,7 +3774,14 @@ function seedWorkflowConfig(orchestrator, workflow, runDir, writeWarnings) {
   if (config === null) return orchestrator;
   const base = isPlainObject(orchestrator) ? orchestrator : {};
   const options = isPlainObject(base.options) ? base.options : {};
-  return { ...base, options: { ...options, workflow_config: config } };
+  // The config's step switches become the run's inputs, which the graph's
+  // guards read; an input the run was given wins.
+  const inputs = isPlainObject(options.inputs) ? { ...options.inputs } : {};
+  for (const key of ['arch_step', 'arch_approval']) {
+    if (typeof config[key] === 'boolean' && !Object.hasOwn(inputs, key)) inputs[key] = config[key];
+  }
+  const seeded = Object.keys(inputs).length ? { inputs } : {};
+  return { ...base, options: { ...options, ...seeded, workflow_config: config } };
 }
 
 /**

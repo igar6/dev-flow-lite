@@ -41,6 +41,8 @@ edit reaches the next run, never one in flight.
 | Setting | Where | Values | Default |
 |---|---|---|---|
 | Most task groups in a plan | `config.yml` → `workflows.development.max_task_groups` | whole number 1–20 | 4 |
+| Architecture diagrams step | `config.yml` → `workflows.development.arch_step` | true / false | false (off) |
+| Approve the architecture diagrams | `config.yml` → `workflows.development.arch_approval` | true / false (only with the step on) | false (no checkpoint) |
 | Groups one at a time | per run only: `/dev-flow-lite:development --sequential` | — | parallel waves |
 | Strongest model an implementer may climb to | `config.yml` → `subagents.agents.task-group-implementer.ceiling` | `{claude: light \| standard \| deep, copilot: …}` | `{claude: deep, copilot: standard}` |
 | Groups a run may send to a rung before asking | `subagents.agents.task-group-implementer.budget` | e.g. `{deep: 1}` | no budget |

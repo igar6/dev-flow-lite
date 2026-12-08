@@ -1,6 +1,6 @@
 %% generated from the workflow definition — regenerate, do not edit
 %% workflow: development
-%% graph_hash: sha256:7f7a62e3121f84b67ab45d35e2e8c743e2306a46eab36e8d083824ca7bb6a59f
+%% graph_hash: sha256:0dee71b50f0e76c9714096a8d176071f8a220799d33982f7c87c98ea4309a349
 
 flowchart TD
   n_intake["Intake<br/>intake<br/>direct:intake"]
@@ -9,6 +9,8 @@ flowchart TD
   n_tdd_red_approval{{"Approve the failing test<br/>tdd-red-approval<br/>gate<br/>The failing test is written. Continue?<br/>continue-past-tdd-red: continue, stop-development: stop<br/>when: ${gap-analysis.values.has_reproducible_defect}"}}
   n_ui_mockups{"UI mockups<br/>ui-mockups<br/>skill:mockup-studio<br/>when: ${gap-analysis.values.mockups_needed}"}
   n_mockup_approval{{"Approve UI mockups<br/>mockup-approval<br/>gate<br/>UI mockups complete. Continue to specification?<br/>continue-to-specification: continue, revise-mockups: revise → ui-mockups, stop-development: stop<br/>when: ${gap-analysis.values.mockups_needed}"}}
+  n_architecture{"Architecture diagrams<br/>architecture<br/>direct:architecture<br/>when: ${inputs.arch_step}"}
+  n_arch_approval{{"Approve architecture diagrams<br/>arch-approval<br/>gate<br/>Architecture diagrams drawn. Continue to the specification?<br/>continue-past-architecture: continue, revise-architecture: revise → architecture, stop-development: stop<br/>when: ${inputs.arch_step} #38;#38; ${inputs.arch_approval}"}}
   n_specification["Specification and plan<br/>specification<br/>direct:specification"]
   n_planning_approval{{"Approve specification and plan<br/>planning-approval<br/>gate<br/>Specification and plan written. Continue to implementation?<br/>continue-to-implementation: continue, revise-plan: revise → specification, stop-development: stop<br/>when: !${inputs.publish}"}}
   n_planning_approval_publish{{"Approve specification and plan, and publish<br/>planning-approval-publish<br/>gate<br/>Plan ready. Build it and push the branch?<br/>continue-to-implementation: continue, revise-plan: revise → specification, stop-development: stop<br/>when: ${inputs.publish}"}}
@@ -22,7 +24,9 @@ flowchart TD
   n_tdd_red --> n_tdd_red_approval
   n_tdd_red_approval --> n_ui_mockups
   n_ui_mockups --> n_mockup_approval
-  n_mockup_approval --> n_specification
+  n_mockup_approval --> n_architecture
+  n_architecture --> n_arch_approval
+  n_arch_approval --> n_specification
   n_specification --> n_planning_approval
   n_planning_approval --> n_planning_approval_publish
   n_planning_approval_publish --> n_implementation
@@ -30,5 +34,5 @@ flowchart TD
   n_tdd_green --> n_verification
   n_verification --> n_verification_approval
   n_verification_approval --> n_finalization
-  class n_tdd_red_approval,n_mockup_approval,n_planning_approval,n_planning_approval_publish,n_verification_approval gate
-  class n_tdd_red,n_tdd_red_approval,n_ui_mockups,n_mockup_approval,n_planning_approval,n_planning_approval_publish,n_tdd_green conditional
+  class n_tdd_red_approval,n_mockup_approval,n_arch_approval,n_planning_approval,n_planning_approval_publish,n_verification_approval gate
+  class n_tdd_red,n_tdd_red_approval,n_ui_mockups,n_mockup_approval,n_architecture,n_arch_approval,n_planning_approval,n_planning_approval_publish,n_tdd_green conditional

@@ -240,6 +240,32 @@ from the latest version. Say which screens changed.
 its version rather than failing, and the reason is a recorded note, not a
 retry.
 
+## `architecture`
+
+**Does.** Runs only when the project turned it on (`workflows.development.arch_step:
+true` in `.maister/config.yml`, or the run's `arch_step` input); off, the engine
+skips it and nothing changes. Reads the analysis and any supplied architecture,
+reads the code the task touches, and writes `analysis/architecture-diagrams.md`:
+the summary-contract head, then one Mermaid diagram per view the task needs — the
+components and how they connect, and a sequence for each flow the change adds or
+alters — each under its own heading with two or three lines on what it shows.
+Draw what the task changes against what exists; mark new parts as new. No image
+rendering.
+
+**Asks.** Nothing.
+
+**Summary.** The `headline` names the views drawn; `summary` what they show and
+any part of the design still uncertain, each such part an `open` risk.
+
+**Approval.** `arch-approval` is asked only when `arch_approval: true` is also
+set; otherwise the run goes on to the specification. The specification reads the
+diagrams as its `architecture_diagrams` input and builds on them.
+
+**Re-run.** Revise the document in place with the gate's note; say which
+diagrams changed.
+
+**Budget.** None.
+
 ## `specification`
 
 **Does.** Three parts: the technical questions, then the drafted stories and
@@ -252,6 +278,11 @@ effort the brief's `delegates:` line prints, and the closing write lists it
 under `delegated`. There is no separate planning step and no specification
 audit: the person approves the specification and the plan together at
 `planning-approval`.
+
+**Architecture diagrams.** When the architecture step ran, its
+`architecture_diagrams` document is handed to the creator with the other
+`with:` values, and the specification builds on it; when the step was skipped
+the value is empty and nothing changes.
 
 **The plan, in the same dispatch.** Give the creator `plan_path:
 implementation/implementation-plan.md` and `planner_definition:` the absolute

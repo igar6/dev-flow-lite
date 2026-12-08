@@ -11,6 +11,8 @@
  *         spec-audit: false                # no explainer page for the spec
  *       auto_continue: [planning-approval] # take the gate's continue
  *       max_task_groups: 4                 # the plan's most task groups
+ *       arch_step: true                    # draw architecture diagrams (off unless set)
+ *       arch_approval: true                # ask to approve them (off unless set)
  *       reviewers: [code-risk]             # the verification's review panel
  *       max_rechecks: 3                    # the verification's re-checks after a fix
  *       recheck_scope: full                # re-check the whole panel, not the failing reviewers
@@ -65,7 +67,7 @@ import { EXPLAINER_SUFFIX, explainerOf, isCompanionList } from './companions.mjs
 const CONFIG = path.join('.maister', 'config.yml');
 
 /** The keys one workflow's entry takes. */
-export const WORKFLOW_CONFIG_KEYS = ['html_companions', 'explainers', 'auto_continue', 'max_task_groups', 'reviewers', 'max_rechecks', 'recheck_scope'];
+export const WORKFLOW_CONFIG_KEYS = ['html_companions', 'explainers', 'auto_continue', 'max_task_groups', 'arch_step', 'arch_approval', 'reviewers', 'max_rechecks', 'recheck_scope'];
 
 /** The verification's reviewers, by findings-file stem, in panel order. */
 export const REVIEWER_STEMS = ['spec-conformance', 'code-risk', 'simplicity'];
@@ -236,6 +238,15 @@ export function judgeWorkflowConfig({ entry, name, folded, file, project }) {
     } else {
       config.max_task_groups = number;
     }
+  }
+
+  for (const key of ['arch_step', 'arch_approval']) {
+    if (!Object.hasOwn(entry, key)) continue;
+    const where = `${at}.${key}`;
+    const inputs = isMap(folded?.inputs) ? folded.inputs : {};
+    if (!Object.hasOwn(inputs, key)) warn(where, `${name} declares no ${key} input, so nothing reads it; it is ignored`);
+    else if (typeof entry[key] !== 'boolean') warn(where, `true or false is expected, not ${describe(entry[key])}; it is ignored, and it stays off`);
+    else config[key] = entry[key];
   }
 
   if (Object.hasOwn(entry, 'reviewers')) {

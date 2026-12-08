@@ -41,6 +41,8 @@ export const CONFIG_PATHS = Object.freeze({
   reviewersPerf: ['workflows', 'performance', 'reviewers'],
   maxRechecks: ['workflows', 'development', 'max_rechecks'],
   recheckScope: ['workflows', 'development', 'recheck_scope'],
+  archStep: ['workflows', 'development', 'arch_step'],
+  archApproval: ['workflows', 'development', 'arch_approval'],
   autoContinue: ['workflows', 'development', 'auto_continue'],
   htmlOutput: ['html_output'],
   mockupFormat: ['mockup_format'],
@@ -442,6 +444,8 @@ export function initialState(model) {
     recheckScope: v.recheckScope === null ? facts.recheckScope.default : v.recheckScope,
     mockupsOff: disable.includes('ui-mockups'),
     tddOff: disable.includes('tdd-red'),
+    archStep: v.archStep === true,
+    archApproval: v.archApproval === true,
     gates: Object.fromEntries(GATES.map(gate => [gate.id, auto.includes(gate.id)])),
     htmlOutput: v.htmlOutput !== false,
     mockupFormat: v.mockupFormat === null ? 'html' : v.mockupFormat,
@@ -452,7 +456,7 @@ export function initialState(model) {
 function fieldsOf(model) {
   return [
     'depth', 'deepModel', ...model.agents.map(agent => `agent:${agent.name}`), 'maxGroups', 'reviewers', 'maxRechecks', 'recheckScope',
-    'mockupsOff', 'tddOff', ...GATES.map(gate => `gate:${gate.id}`), 'htmlOutput', 'mockupFormat',
+    'mockupsOff', 'tddOff', 'archStep', 'archApproval', ...GATES.map(gate => `gate:${gate.id}`), 'htmlOutput', 'mockupFormat',
   ];
 }
 
@@ -512,6 +516,8 @@ export function checkState(state, model) {
     if (!state.gates[gate.id] || !gate.stretch || !state[gate.stretch]) continue;
     judge(`gate:${gate.id}`, true, `That step is off under Workflow steps, so this checkpoint never comes. Set it back to Ask me.`);
   }
+  judge('archStep', typeof state.archStep !== 'boolean', 'Choose on or off.');
+  judge('archApproval', typeof state.archApproval !== 'boolean', 'Choose on or off.');
   judge('htmlOutput', typeof state.htmlOutput !== 'boolean', 'Choose on or off.');
   judge('mockupFormat', !facts.mockupFormats.includes(state.mockupFormat), 'Choose HTML or Text (ASCII). A written scope is chosen per mockup turn, never here.');
   return bad;
@@ -603,6 +609,12 @@ export function planEdits(model, state) {
     values.autoContinue = next.length ? next : null;
     if (values.autoContinue === null) unset(CONFIG_PATHS.autoContinue);
     else set(CONFIG_PATHS.autoContinue, next);
+  }
+  for (const key of ['archStep', 'archApproval']) {
+    if (!changed.has(key)) continue;
+    values[key] = state[key] ? true : null;
+    if (values[key] === null) unset(CONFIG_PATHS[key]);
+    else set(CONFIG_PATHS[key], true);
   }
   if (changed.has('htmlOutput')) {
     values.htmlOutput = state.htmlOutput ? null : false;
@@ -844,8 +856,10 @@ function sectionBody(id, model) {
       '<div class="cfg-rows">',
       row('mockupsOff', 'UI mockups', 'Draw screens before the specification.', steps ? seg('mockupsOff', [['false', 'When needed'], ['true', 'Never']]) : readOnly(), steps ? '' : ro),
       row('tddOff', 'Failing test first', 'For a bug, write a test that fails before fixing it.', steps ? seg('tddOff', [['false', 'When needed'], ['true', 'Never']]) : readOnly(), steps ? '' : ro),
+      row('archStep', 'Architecture diagrams', 'Draw Mermaid architecture diagrams before the specification.', can('archStep') ? seg('archStep', [['false', 'Off'], ['true', 'On']]) : readOnly(), can('archStep') ? '' : ro),
+      row('archApproval', 'Approve the diagrams', 'Stop after the diagrams so you can approve them. Only when the diagrams are on.', can('archApproval') ? seg('archApproval', [['false', 'No checkpoint'], ['true', 'Ask me']]) : readOnly(), can('archApproval') ? '' : ro),
       '</div>',
-      '<p class="t-meta cfg-foot">Saved in <code>.maister/workflows/development.overlay.yml</code>.</p>',
+      '<p class="t-meta cfg-foot">UI mockups and the failing test are saved in <code>.maister/workflows/development.overlay.yml</code>; the diagrams in <code>.maister/config.yml</code>.</p>',
     ].join('');
   }
   if (id === 'gates') {
@@ -939,7 +953,7 @@ export function bootSettingsPage(doc = document, win = window) {
       const [, name, part] = field.split(':');
       state.agents[name] = { ...state.agents[name], [part]: value === '' ? null : value };
     } else if (field.startsWith('gate:')) state.gates[field.slice(5)] = value === 'true';
-    else if (field === 'mockupsOff' || field === 'tddOff') state[field] = value === 'true';
+    else if (field === 'mockupsOff' || field === 'tddOff' || field === 'archStep' || field === 'archApproval') state[field] = value === 'true';
     else if (field === 'depth') state.depth = Number(value);
     else if (field === 'maxGroups' || field === 'maxRechecks') state[field] = /^\d+$/.test(String(value).trim()) ? Number(value) : value;
     else state[field] = value;

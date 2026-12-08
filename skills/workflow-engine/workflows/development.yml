@@ -91,6 +91,11 @@ inputs:
   # (`workflows.development.max_task_groups`) decides, and with neither the
   # plan caps at 4. Each group is one implementer agent.
   max_task_groups: {type: string, required: false}
+  # The architecture step: off unless the run or the project's config
+  # (`workflows.development.arch_step`) turns it on. `arch_approval` adds a
+  # checkpoint after it, also off unless turned on.
+  arch_step: {type: bool, required: false, default: false}
+  arch_approval: {type: bool, required: false, default: false}
 
 # What a run exposes by name to whoever reads its outputs. Every entry names an
 # output some node already declares, so a key that stops resolving fails
@@ -117,6 +122,8 @@ display:
     tdd-red-approval:        verify
     ui-mockups:              spec
     mockup-approval:         spec
+    architecture:            spec
+    arch-approval:           spec
     specification:           spec
     planning-approval:       plan
     planning-approval-publish: plan
@@ -132,6 +139,8 @@ display:
     tdd-red-approval:        "Approve the failing test"
     ui-mockups:              "UI mockups"
     mockup-approval:         "Approve UI mockups"
+    architecture:            "Architecture diagrams"
+    arch-approval:           "Approve architecture diagrams"
     specification:           "Specification and plan"
     planning-approval:       "Approve specification and plan"
     planning-approval-publish: "Approve specification and plan, and publish"
@@ -151,6 +160,10 @@ display:
       continue-to-specification: "Continue to the specification"
       revise-mockups: "Revise the mockups"
       stop-development: "Stop here"
+    arch-approval:
+      continue-past-architecture: "Continue to the specification"
+      revise-architecture: "Revise the diagrams"
+      stop-development: "Stop here"
     planning-approval:
       continue-to-implementation: "Continue to the implementation"
       revise-plan: "Revise the specification or plan"
@@ -166,6 +179,7 @@ display:
   headers:
     tdd-red-approval:         "Failing test"
     mockup-approval:          "UI mockups"
+    arch-approval:            "Architecture"
     planning-approval:        "Spec & plan"
     planning-approval-publish: "Plan"
     verification-approval:    "Verification"
@@ -176,6 +190,7 @@ display:
   gate_kinds:
     tdd-red-approval:          verification-approval
     mockup-approval:           design-approval
+    arch-approval:             design-approval
     planning-approval:         plan-approval
     planning-approval-publish: plan-approval
     verification-approval:     verification-approval
@@ -297,9 +312,31 @@ nodes:
       revise-mockups: {effect: revise, reruns: ui-mockups}
       stop-development: stop
 
+  architecture:
+    uses: direct:architecture
+    needs: [mockup-approval]
+    when: "${inputs.arch_step}"
+    with:
+      task_description: "${inputs.task_description}"
+      gap: "${gap-analysis.artifacts.gap}"
+      architecture: "${intake.artifacts.architecture_context}"
+    outputs:
+      artifacts:
+        diagrams: analysis/architecture-diagrams.md
+
+  arch-approval:
+    type: gate
+    needs: [architecture]
+    when: "${inputs.arch_step} && ${inputs.arch_approval}"
+    ask: "Architecture diagrams drawn. Continue to the specification?"
+    options:
+      continue-past-architecture: continue
+      revise-architecture: {effect: revise, reruns: architecture}
+      stop-development: stop
+
   specification:
     uses: direct:specification
-    needs: [mockup-approval]
+    needs: [arch-approval]
     with:
       task_description: "${inputs.task_description}"
       gap: "${gap-analysis.artifacts.gap}"
@@ -307,6 +344,7 @@ nodes:
       scope: "${gap-analysis.artifacts.scope}"
       design_index: "${ui-mockups.artifacts.index}"
       architecture: "${intake.artifacts.architecture_context}"
+      architecture_diagrams: "${architecture.artifacts.diagrams}"
       risk_level: "${gap-analysis.values.risk_level}"
       max_task_groups: "${inputs.max_task_groups}"
     outputs:
