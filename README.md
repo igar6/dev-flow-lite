@@ -2,7 +2,7 @@
 
 Structured, standards-aware development workflows for Claude Code. Describe what you want to build, and dev-flow-lite guides it from requirements through specification, planning, and implementation to verification, applying your project's coding standards at every step.
 
-> **About this fork.** dev-flow-lite is a fork of [maister](https://github.com/SkillPanel/maister) 3.1.0, under the MIT license. The original copyright line stays in [LICENSE](LICENSE). It keeps the development and performance workflows, quick-dev, quick-bugfix, init, run, standards-update, standards-discover, the mockup studio and `/dev-flow-lite:work`.
+> **About this fork.** dev-flow-lite is a fork of [maister](https://github.com/SkillPanel/maister) 3.1.0, under the MIT license. The original copyright line stays in [LICENSE](LICENSE). It keeps the development and performance workflows, adds the reqs workflow, and keeps quick-dev, quick-bugfix, init, run, standards-update, standards-discover, the mockup studio and `/dev-flow-lite:work`.
 >
 > **Old CLAUDE.md.** If your CLAUDE.md still says `/maister:`, change it by hand: replace `/maister:` with `/dev-flow-lite:`, or delete the old "Maister Workflows" section and run `/dev-flow-lite:init` again. Running init alone is not enough, because it keeps a section that is already there.
 >
@@ -33,7 +33,7 @@ Commands are then available as `/dev-flow-lite:...` (start with `/dev-flow-lite:
    /dev-flow-lite:development Add user profile page with avatar upload
    ```
 
-   Given no description, `/dev-flow-lite:development` and `/dev-flow-lite:performance` take the task from your conversation. `/dev-flow-lite:work` asks what to work on, and `/dev-flow-lite:mockup-studio` needs a note for its turn.
+   Given no description, `/dev-flow-lite:development`, `/dev-flow-lite:performance` and `/dev-flow-lite:reqs` take the task from your conversation. `/dev-flow-lite:work` asks what to work on, and `/dev-flow-lite:mockup-studio` needs a note for its turn.
 
 Workflows pause at checkpoints for your decisions and save their state in the task folder under `.maister/tasks/`. To resume one, pass its task folder to the same command, for example `/dev-flow-lite:development .maister/tasks/development/2026-01-12-profile-page`; the run picks up from its saved state.
 
@@ -44,12 +44,13 @@ Workflows pause at checkpoints for your decisions and save their state in the ta
 | `/dev-flow-lite:work` | Single entry point: classifies the task and routes to the right workflow |
 | `/dev-flow-lite:development` | Features, bug fixes, enhancements, refactors |
 | `/dev-flow-lite:performance` | Finding and fixing performance bottlenecks |
+| `/dev-flow-lite:reqs` | Gathering the requirements of a task: reads the code when there is any, asks the open questions, and writes a requirements document with a page; changes no code |
 | `/dev-flow-lite:run` | Starting or resuming a workflow by name, including ones your project defines |
 | `/dev-flow-lite:quick-dev` | Implementing directly with standards applied |
 | `/dev-flow-lite:quick-bugfix` | TDD-driven bug fix: failing test, fix, verify |
 | `/dev-flow-lite:mockup-studio` | UI mockups bound to your project's design language, one version per turn; `--ground` builds the grounding pack |
 | `/dev-flow-lite:init` | Setting up dev-flow-lite in a project |
-| `/dev-flow-lite:config` | Showing and changing the project's settings: the task-group cap, model depth, verification reviewers, optional steps, auto-continued checkpoints and HTML pages |
+| `/dev-flow-lite:config` | Showing and changing the project's settings in one place: it opens a page that saves straight into the settings files; the task-group cap, model depth, verification reviewers, optional steps, auto-continued checkpoints and HTML pages |
 | `/dev-flow-lite:standards-update` | Adding or changing standards, or recording project knowledge (a decision, a fact about the system), from conversation context or the candidates a finished run left |
 | `/dev-flow-lite:standards-discover` | Re-scanning the project for standards |
 

@@ -43,6 +43,7 @@ export const PAGE_NAMES = Object.freeze({
   'spec.md': 'Specification',
   'feature-spec.md': 'Feature specification',
   'design-decisions.md': 'Design decisions',
+  'requirements-document.md': 'Requirements',
   'implementation-plan.md': 'Implementation plan',
   'implementation-verification.md': 'Verification report',
   'alternatives.md': 'Alternatives',
@@ -98,11 +99,12 @@ export function utcText(stamp) {
  * its views where the sections would be: `template.clause(run)` is the words
  * its line gains, and `template.compose(context)`, whose context holds the
  * document's `markdown` as read beside its blocks, returns `{head, tiles,
- * views, consumed, rows, facts}` — parts before the summary card, the tiles in
+ * views, consumed, rows, facts, title}` — parts before the summary card, the tiles in
  * place of the common ones, the views after them, the sections it drew itself,
  * the contents' rows in page order and, optionally, more `[key, value]` facts
  * for the body and `preamble: false` when it drew the blocks before the first
- * section itself. Every other section follows as written.
+ * section itself, and `title`, the words of the page's title in place of the
+ * document's first heading. Every other section follows as written.
  */
 export function drawPage({ file, markdown, run = null, template = null }) {
   const { css, js } = familyAssets();
@@ -128,7 +130,7 @@ export function drawPage({ file, markdown, run = null, template = null }) {
   for (const section of shown) rows.push(rowOf(section));
 
   const title = titleBlock
-    ? `<h1 class="t-title" id="${escapeHtml(titleBlock.id)}">${inlineHtml(titleBlock.text, options)}</h1>`
+    ? `<h1 class="t-title" id="${escapeHtml(titleBlock.id)}">${inlineHtml(composed && typeof composed.title === 'string' ? composed.title : titleBlock.text, options)}</h1>`
     : `<h1 class="t-title">${escapeHtml(base)}</h1>`;
   const header = [`<header>`, `<div class="over">${escapeHtml(name)}</div>`, title, writtenLine(run, template ? template.clause(run) : ''), `</header>`].filter(Boolean).join('\n');
 

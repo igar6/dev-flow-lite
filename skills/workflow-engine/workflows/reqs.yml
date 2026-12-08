@@ -1,0 +1,109 @@
+# The reqs workflow, as a graph.
+#
+# Four nodes in one linear chain, and no gate: a run analyses a task, asks the
+# questions the analysis left open and writes a requirements document with its
+# page. It changes no code, so the definition carries no `changes_code`.
+#
+# The analysis is the development workflow's own gap analyzer, handed the same
+# values. Here it asks nothing: its open questions are asked together in the
+# requirements step, grouped for the people who own the answers. The one value
+# it declares is the risk level, which the requirements step carries into the
+# document's context.
+#
+# No node carries `on:`. Under the default, a `needs` entry is satisfied by a
+# completed or a skipped predecessor but never by a stopped one.
+#
+# Target names are bare on purpose. Resolution is rooted at the plugin root and
+# the provider prefix is applied at invocation, so this one file is correct
+# under every generated variant without a rewrite.
+#
+# The node prose lives beside this file in `reqs.md`, one section per step that
+# needs one; `node-brief` prints each node's derived facts and then its
+# section. Every `direct:` node is executed from that output, and the questions
+# asked inside nodes appear only in that prose, each with the default its
+# Without line gives. The recovery budgets sit in `brief:`, never in `with:`.
+name: reqs
+version: 1
+description: "Gathers the requirements of a task and writes them down: reads the project's code when there is any, asks the open questions in the session, and writes a requirements document with a page — business and technical requirements, what is out of scope, and the questions answered and still open. Use it when the task is to settle what to build before anyone builds it; it changes no code."
+inputs:
+  task_description: {type: string, required: true}
+
+# What a run exposes by name to whoever reads its outputs. Every entry names an
+# output some node already declares, so a key that stops resolving fails
+# validation rather than a run.
+outputs:
+  artifacts:
+    requirements: requirements.artifacts.requirements
+
+# What the dashboard draws beside each node. Definition data rather than graph
+# data: the block sits outside `nodes:` and outside the hashed envelope. The
+# seven values are the closed set the viewer knows — `analysis`, `spec`,
+# `plan`, `code`, `verify`, `docs`, `done`.
+display:
+  icons:
+    intake:        analysis
+    gap-analysis:  analysis
+    requirements:  spec
+    finalization:  done
+  titles:
+    intake:        "Intake"
+    gap-analysis:  "Analysis"
+    requirements:  "Requirements"
+    finalization:  "Finalization"
+
+# The markdown artifacts that owe an HTML companion beside them, per node.
+# Read beside the graph, not part of it: the block moves no graph hash.
+html_companions:
+  requirements: [requirements]
+
+# What each node's brief prints beside its prose: the declared artifacts it may
+# leave unwritten and why, and its recovery budget. Read beside the graph, not
+# part of it: the block moves no graph hash.
+brief:
+  intake:
+    absent:
+      design_index: "No mockup page was imported and no design-tool link recorded."
+  gap-analysis:
+    budget: 2
+  requirements:
+    budget: 2
+
+nodes:
+  intake:
+    uses: direct:intake
+    needs: []
+    with:
+      task_description: "${inputs.task_description}"
+    outputs:
+      artifacts:
+        design_index: analysis/design-context/INDEX.md
+
+  gap-analysis:
+    uses: agent:gap-analyzer
+    needs: [intake]
+    with:
+      task_description: "${inputs.task_description}"
+      design_index: "${intake.artifacts.design_index}"
+    outputs:
+      artifacts:
+        gap: analysis/gap-analysis.md
+      values:
+        risk_level: {enum: [high, medium, low]}
+
+  requirements:
+    uses: direct:requirements
+    needs: [gap-analysis]
+    with:
+      task_description: "${inputs.task_description}"
+      gap: "${gap-analysis.artifacts.gap}"
+      risk_level: "${gap-analysis.values.risk_level}"
+    outputs:
+      artifacts:
+        requirements: analysis/requirements-document.md
+
+  finalization:
+    uses: direct:finalization
+    needs: [requirements]
+    with:
+      task_description: "${inputs.task_description}"
+      requirements: "${requirements.artifacts.requirements}"

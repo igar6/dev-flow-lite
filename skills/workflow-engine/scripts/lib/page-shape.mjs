@@ -3,7 +3,7 @@
  * written in.
  *
  * `shapeOf(kind, blocks)` takes a document's kind (`spec`, `feature-spec`,
- * `design-decisions`, `implementation-plan`, or `document` for any other) and
+ * `design-decisions`, `implementation-plan`, `requirements`, or `document` for any other) and
  * its blocks as `readMarkdown` returns them, and returns each departure as
  * `{heading, expected}`: the heading the departure is under and what was
  * expected there, the words `draw-pages` prints after "expected" and a page
@@ -23,7 +23,7 @@ import { GROUP_ID_PATTERN, groupKey } from './group-id.mjs';
 import { listOf } from './planned-waves.mjs';
 
 /** The kinds a document's file name gives it. */
-export const SHAPE_KINDS = Object.freeze(['spec', 'feature-spec', 'design-decisions', 'implementation-plan', 'document']);
+export const SHAPE_KINDS = Object.freeze(['spec', 'feature-spec', 'design-decisions', 'implementation-plan', 'requirements', 'document']);
 
 /** A requirement's id: one to three letters, optional, then digits, dotted parts allowed. */
 export const ID = /^[A-Za-z]{0,3}\d+(?:\.\d+)*$/;
@@ -48,6 +48,12 @@ const WORDS = {
   tier: '"Tier" to open with light, standard or deep',
   servesIds: '"Serves" as requirement ids separated by commas, or "None"',
   criteria: '"Acceptance Criteria" followed by a list',
+  reqGoal: 'a second-level heading named "Goal and context" with a paragraph under it',
+  reqTable: 'one table with the columns Id, Requirement, Priority, Source, and Must, Should or Could as each priority',
+  reqScope: 'a list',
+  reqQuestions: 'a second-level heading named "Questions"',
+  reqGroups: 'the third-level headings "Business and product" and "Technical", each with its questions as a list',
+  reqQuestion: 'each question as "**Q-B1** — **Answered** — <text>" or "**Q-T1** — **Open** — <text>", with an "Answer" line when answered, else "Why it matters" and "What it changes"',
 };
 
 /** The words the plan's rules print after "expected", for the plan's page. */
@@ -57,6 +63,7 @@ export const PLAN_WORDS = Object.freeze({ dependencies: WORDS.dependencies, file
 export function shapeOf(kind, blocks) {
   if (kind === 'design-decisions') return readDesignDecisions(blocks).departures;
   if (kind === 'implementation-plan') return readPlanGroups(blocks).departures;
+  if (kind === 'requirements') return readRequirements(blocks).departures;
   if (kind !== 'spec' && kind !== 'feature-spec') return [];
   return readSpecification(kind, blocks).departures;
 }
@@ -69,6 +76,141 @@ export function shapeOf(kind, blocks) {
 export function readDesignDecisions(blocks) {
   const found = blocks.some(block => block.type === 'heading' && block.level === 2 && same(block.text, 'The chosen direction'));
   return { departures: found ? [] : [{ heading: 'The chosen direction', expected: WORDS.direction }] };
+}
+
+/** The columns of a requirements table, and the priorities its rows may hold. */
+export const REQUIREMENT_COLUMNS = Object.freeze(['Id', 'Requirement', 'Priority', 'Source']);
+export const PRIORITIES = Object.freeze(['Must', 'Should', 'Could']);
+/** The two question groups' headings, in the document's order. */
+export const QUESTION_GROUPS = Object.freeze(['Business and product', 'Technical']);
+
+const QUESTION_HEAD = /^\*\*([A-Za-z]{1,3}-[A-Za-z]{0,2}\d+)\*\*\s*[—–-]\s*\*\*(Answered|Open)\*\*\s*[—–-]\s*([\s\S]+)$/;
+const DETAIL = /^(Answer|Why it matters|What it changes)\s*:\s*([\s\S]*)$/i;
+
+/** The lines of text a question's item holds under its first line: rest of its paragraph and nested items. */
+function detailLines(item) {
+  const lines = [];
+  const take = block => {
+    if (block.type === 'paragraph') lines.push(...block.text.split('\n'));
+    else if (block.type === 'list') for (const inner of block.items) inner.blocks.forEach(take);
+  };
+  item.blocks.slice(1).forEach(take);
+  return lines.map(line => plainText(line.replace(/^\*\*([^*]+)\*\*/, '$1')).trim()).filter(Boolean);
+}
+
+/** One list item as a question: `{id, state, text, answer, why, changes}`, or null when it is not written as one. */
+function questionOf(item) {
+  const first = item.blocks[0];
+  if (!first || first.type !== 'paragraph') return null;
+  const [headLine, ...more] = first.text.split('\n');
+  const head = QUESTION_HEAD.exec(headLine.trim());
+  if (!head) return null;
+  const found = { answer: null, why: null, changes: null };
+  for (const line of [...more.map(each => plainText(each).trim()), ...detailLines(item)]) {
+    const detail = DETAIL.exec(line);
+    if (!detail) continue;
+    const key = detail[1].toLowerCase();
+    found[key === 'answer' ? 'answer' : key === 'what it changes' ? 'changes' : 'why'] = detail[2].trim();
+  }
+  return { id: head[1], state: head[2].toLowerCase(), text: head[3].trim(), ...found };
+}
+
+/**
+ * The requirements document as the page and the check read it:
+ *   {goal, tables: {business, technical}, scope, groups, departures}
+ * `goal` and `scope` are the sections (null when absent or departing); each
+ * table is `{section, source, rows}` with rows as `{id, requirement, priority, source}`,
+ * and a section that says only "None" is a table with no rows (`source` null);
+ * `groups` is `[{name, heading, blocks, questions}]` for the third-level headings
+ * under "Questions" that are there, in the document's order: a group that says
+ * "No open questions" has no questions, and one that departs has `questions`
+ * null, to be drawn as written. `groups` is null when no group reads.
+ */
+export function readRequirements(blocks) {
+  const titleAt = blocks.findIndex(block => block.type === 'heading');
+  const { sections } = sectionsOf(titleAt === -1 ? blocks : [...blocks.slice(0, titleAt), ...blocks.slice(titleAt + 1)]);
+  const find = name => sections.find(section => same(section.heading.text, name)) ?? null;
+  const departures = [];
+  const depart = (heading, expected) => departures.push({ heading, expected });
+  const out = { goal: null, tables: { business: null, technical: null }, scope: null, questions: null, groups: null, departures };
+
+  const goal = find('Goal and context');
+  if (!goal) depart('Goal and context', WORDS.reqGoal);
+  else if (!goal.blocks.some(block => block.type === 'paragraph')) depart('Goal and context', WORDS.reqGoal);
+  else out.goal = goal;
+
+  for (const [key, name] of [['business', 'Business requirements'], ['technical', 'Technical requirements']]) {
+    const section = find(name);
+    if (section && saysOnly(section.blocks, NO_ROWS)) {
+      out.tables[key] = { section, source: null, rows: [] };
+      continue;
+    }
+    const tables = section ? section.blocks.filter(block => block.type === 'table') : [];
+    const table = tables.length === 1 ? tables[0] : null;
+    const columns = table ? table.head.map(cell => plainText(cell).trim()) : [];
+    const rows = table ? table.rows.map(row => row.map(cell => plainText(cell).trim())) : [];
+    if (!table || columns.join('|') !== REQUIREMENT_COLUMNS.join('|') || rows.some(row => !PRIORITIES.includes(row[2]))) {
+      depart(name, WORDS.reqTable);
+    } else {
+      out.tables[key] = { section, source: table, rows: rows.map(([id, requirement, priority, source]) => ({ id, requirement, priority, source })) };
+    }
+  }
+
+  const scope = find('Out of scope');
+  if (scope && scope.blocks.some(block => block.type === 'list')) out.scope = scope;
+  else depart('Out of scope', WORDS.reqScope);
+
+  const questions = find('Questions');
+  if (!questions) {
+    depart('Questions', WORDS.reqQuestions);
+    return out;
+  }
+  out.questions = questions;
+  const parts = [];
+  for (const block of questions.blocks) {
+    if (block.type === 'heading' && block.level === 3) parts.push({ heading: block, blocks: [] });
+    else if (parts.length) parts[parts.length - 1].blocks.push(block);
+  }
+  const groups = [];
+  for (const name of QUESTION_GROUPS) {
+    const part = parts.find(each => same(each.heading.text, name) || saysNone(each.heading.text, name));
+    if (part && (saysOnly(part.blocks, NO_QUESTIONS) || (!part.blocks.length && saysNone(part.heading.text, name)))) {
+      groups.push({ name, heading: part.heading, blocks: part.blocks, questions: [] });
+      continue;
+    }
+    const list = part ? part.blocks.find(block => block.type === 'list') : null;
+    if (!list) {
+      depart(name, WORDS.reqGroups);
+      if (part) groups.push({ name, heading: part.heading, blocks: part.blocks, questions: null });
+      continue;
+    }
+    const items = list.items.map(questionOf);
+    if (items.some(item => item === null || (item.state === 'answered' ? item.answer === null : item.why === null || item.changes === null))) {
+      depart(name, WORDS.reqQuestion);
+      groups.push({ name, heading: part.heading, blocks: part.blocks, questions: null });
+      continue;
+    }
+    groups.push({ name, heading: part.heading, blocks: part.blocks, questions: items });
+  }
+  out.groups = groups.some(group => group.questions !== null) ? groups : null;
+  return out;
+}
+
+/** What a table with no rows says under its heading, and what a group with no open question says. */
+const NO_ROWS = /^none\.?$/i;
+const NO_QUESTIONS = /^no open questions?\.?$/i;
+/** A group heading that says it itself: "Technical — No open questions", "Technical (no open questions)". */
+const NO_QUESTIONS_TAIL = /\s*(?:[—–:-]\s*|\(\s*)no open questions?\.?\s*\)?$/i;
+
+/** True when a group heading names `name` and says it has no open question. */
+function saysNone(text, name) {
+  const plain = plainText(text).trim();
+  return NO_QUESTIONS_TAIL.test(plain) && same(plain.replace(NO_QUESTIONS_TAIL, ''), name);
+}
+
+/** True when `blocks` are one paragraph and its plain text matches `pattern`. */
+function saysOnly(blocks, pattern) {
+  return blocks.length === 1 && blocks[0].type === 'paragraph' && pattern.test(plainText(blocks[0].text).trim());
 }
 
 function same(text, name) {

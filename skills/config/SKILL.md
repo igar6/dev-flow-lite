@@ -1,6 +1,6 @@
 ---
 name: dev-flow-lite:config
-description: Shows and changes a project's dev-flow-lite settings in one place — how many implementer agents a plan may use, how deep the models think, which verification reviewers run, which optional steps a workflow keeps, which checkpoints continue on their own and which HTML pages are written. Writes `.maister/config.yml` and the development overlay, and validates every change before it stays.
+description: Shows and changes a project's dev-flow-lite settings in one place, on a settings page it opens in the browser or in the terminal — how many implementer agents a plan may use, how deep the models think, which verification reviewers run, which optional steps a workflow keeps, which checkpoints continue on their own and which HTML pages are written. Writes `.maister/config.yml` and the development overlay, and validates every change before it stays.
 argument-hint: "[show | the setting to change, e.g. \"reviewers: code-risk only\"]"
 user-invocable: true
 ---
@@ -23,9 +23,12 @@ levels above this skill's base directory, written as an absolute path, from the 
 
 | Argument | What happens |
 |---|---|
-| none | Show the settings (*Step 1*), then ask what to change (*Step 2*) |
-| `show` | Show the settings and stop |
+| none | Write the settings page and open it (*Step 0*); when the person is back, check what it saved |
+| `show` | Show the settings (*Step 1*), check them and stop |
 | free text naming a change | Show nothing first: map the text onto the catalogue below, say in one line what you will set, then write and validate it (*Steps 3–4*). Ask only when the text fits two settings or no value |
+
+The terminal questions (*Step 2*) are for a person who asks to change settings here rather than on
+the page.
 
 ## The catalogue
 
@@ -134,6 +137,35 @@ the plan is then built without anyone reading it.
 | One step's pages | `workflows.development.html_companions.<step>` | a list of its artifact keys; `[]` for none | the definition's |
 | One explainer page | `workflows.development.explainers.<step>` | `true` / `false` (`finalization` writes the change explainer) | `true` |
 
+## Step 0: Open the settings page
+
+From the project root run
+
+```
+node <plugin root>/skills/config/scripts/settings-page.mjs
+```
+
+It reads both files as they are now, writes one self-contained page into a fresh
+`.maister/scratch/settings-page-*` folder, which git ignores, opens it in the browser and prints one
+JSON line. The page holds every catalogue section, edits only the lines of the settings it owns,
+refuses a value the engine would refuse, and never overwrites a file that changed on disk after the
+page was made.
+
+- **`ok: false`**: relay the `error`. With no `.maister/` folder, go on as *Step 1* says.
+- **`ok: true`**: say in at most three short lines that the page is open — its `page` path when
+  `opened` is false, for the person to open — that in Chrome or Edge the first Save asks once for
+  access to the project's `.maister` folder and then saves directly, and that Firefox and Safari
+  show each changed file's text to copy or download instead. Then stop and wait.
+
+When the person is back — they say they saved, or they are done — run the check of *Step 4* (the
+`validate` line, the overlay flag only when the overlay exists now). Nothing is restored: the page
+wrote what the person chose, and there is no copy to put back.
+
+- **No `workflows-config:` or `subagents-error:` warning:** say in one line that the settings are
+  valid and the next run uses them; a run in flight keeps what it froze.
+- **Otherwise:** list each such warning in plain words — the key and what the engine does with it
+  — and offer to correct it here, as a typed change (*Steps 3–4*).
+
 ## Step 1: Show the settings
 
 Read `.maister/config.yml` and `.maister/workflows/development.overlay.yml` when they exist. When
@@ -144,6 +176,12 @@ Print one short table, a row per catalogue section, each value as it stands and 
 nothing is set: task-group cap, depth (1–5, plus any agent pinned on its own), strongest model
 (Sonnet, Opus or Fable), reviewers, steps removed, checkpoints continued on their own, `html_output`. Name the
 two files at the foot. No other prose.
+
+For `show`, then run the check of *Step 4* (the `validate` line) and relay, under the table, each
+`workflows-config:` and `subagents-error:` warning in plain words — the key and what the engine does
+with it — or one line saying the settings are valid. A `mockup_format` other than `html` or `ascii`
+gets one line too: the next run records `html` in its place, with a `mockup-format-replaced`
+warning. Change nothing.
 
 ## Step 2: Ask what to change
 

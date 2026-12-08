@@ -57,9 +57,10 @@ Auto-classifies tasks and routes to the appropriate workflow orchestrator. Suppo
 |----------------|-------------------|
 | development | `dev-flow-lite:development` |
 | performance | `dev-flow-lite:performance` |
+| reqs | `dev-flow-lite:reqs` |
 | workflow (one the project defines) | `dev-flow-lite:run` |
 
-A project's own workflows — definitions in `.maister/workflows/` — are candidates beside development and performance: Step 3 lists them and the classifier may choose one, which then runs by name.
+A project's own workflows — definitions in `.maister/workflows/` — are candidates beside development, performance and reqs: Step 3 lists them and the classifier may choose one, which then runs by name.
 
 ---
 
@@ -89,7 +90,7 @@ A project's own workflows — definitions in `.maister/workflows/` — are candi
 
 1. Read `orchestrator-state.yml` from task folder.
 
-   **A run started by name** carries a `workflow:` block whose `workflow.name` is neither `development` nor `performance`. Its folder is that name, which no row maps, so do not look it up:
+   **A run started by name** carries a `workflow:` block whose `workflow.name` is none of `development`, `performance` and `reqs`. Its folder is that name, which no row maps, so do not look it up:
    invoke `dev-flow-lite:run` with the Skill tool and the task path as `args`. That skill reads the name,
    overlays and profile from the state and resumes the run; the rest of this step does not apply.
 
@@ -101,6 +102,7 @@ A project's own workflows — definitions in `.maister/workflows/` — are candi
 |--------|--------------|
 | `development/` | development |
 | `performance/` | performance |
+| `reqs/` | reqs |
 
 3. Read the run's status from the state: `task.status` (in progress, completed, stopped or
    failed) and, for a failed or stopped run, the step it ended on — the first node in
@@ -161,7 +163,7 @@ Use Task tool:
     [task description]
     --- end of task ---
     [When step 0 kept any:] The project's own workflows, candidates beside
-    development and performance: [one line each — name, title, summary].
+    development, performance and reqs: [one line each — name, title, summary].
     Return structured YAML classification result.
 ```
 
@@ -171,7 +173,7 @@ Use Task tool:
 
 2. **Route once, asking at most once:**
 
-   - **High confidence (80% or more), development or performance**: route without asking, with one line:
+   - **High confidence (80% or more), development, performance or reqs**: route without asking, with one line:
      "Starting \<Workflow\>: \<reason\>" — "Starting Development: it fixes a bug in the login
      timeout."
    - **A project workflow** (`type: workflow`): ask once, whatever the confidence — the user may
@@ -197,7 +199,7 @@ Use Task tool:
 ### Classification Fails
 
 When the classifier returns an error, ask once: "Which workflow fits this task? (The task could
-not be classified automatically.)" — Development (Recommended) and Performance as the options, and any project workflows
+not be classified automatically.)" — Development (Recommended), Performance and Reqs as the options, and any project workflows
 named in the question. Route the answer as Step 3 does.
 
 ### User Cancels
@@ -207,7 +209,7 @@ Display:
 "Task cancelled. You can:
 - Run /work again when ready
 - Use specific workflow commands directly:
-  /dev-flow-lite:development, /dev-flow-lite:performance
+  /dev-flow-lite:development, /dev-flow-lite:performance, /dev-flow-lite:reqs
 - Run one of your own workflows by name: /dev-flow-lite:run <name>"
 ```
 
@@ -219,6 +221,7 @@ Display:
 |---------------|-------|------|
 | development | `dev-flow-lite:development` | `[path]` |
 | performance | `dev-flow-lite:performance` | `[path]` |
+| reqs | `dev-flow-lite:reqs` | `[path]` |
 | any other workflow, started by name | `dev-flow-lite:run` | `[path]` |
 
 Every workflow runs on the workflow engine, which resumes by recomputing the ready set from

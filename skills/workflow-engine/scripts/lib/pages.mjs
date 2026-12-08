@@ -35,6 +35,7 @@ import { readMarkdown } from './markdown.mjs';
 import { drawPage, fillExplainer, pageNameOf } from './page.mjs';
 import { specificationTemplate } from './page-specification.mjs';
 import { designDecisionsTemplate } from './page-design-decisions.mjs';
+import { requirementsTemplate } from './page-requirements.mjs';
 import { implementationPlanTemplate } from './page-implementation-plan.mjs';
 import { areasProducer, loadAreas } from './decision-areas.mjs';
 import { reread } from './gate-brief.mjs';
@@ -53,6 +54,7 @@ export function kindOf(file) {
   if (base === 'spec.md') return 'spec';
   if (base === 'feature-spec.md') return 'feature-spec';
   if (base === 'design-decisions.md') return 'design-decisions';
+  if (base === 'requirements-document.md') return 'requirements';
   if (base === 'implementation-plan.md') return 'implementation-plan';
   return 'document';
 }
@@ -66,6 +68,7 @@ export function pageText({ file, markdown, run }) {
   let template = null;
   if (kind === 'spec' || kind === 'feature-spec') template = specificationTemplate(kind);
   else if (kind === 'design-decisions') template = designDecisionsTemplate();
+  else if (kind === 'requirements') template = requirementsTemplate();
   else if (kind === 'implementation-plan') {
     template = implementationPlanTemplate({ log: () => readText(path.join(path.dirname(String(file)), WORK_LOG)) });
   }

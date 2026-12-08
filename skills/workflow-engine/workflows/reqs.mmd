@@ -1,0 +1,12 @@
+%% generated from the workflow definition — regenerate, do not edit
+%% workflow: reqs
+%% graph_hash: sha256:f8ebd163182fee076df2062e633a2f275b4acf2a2cd602503f3ff0162af05598
+
+flowchart TD
+  n_intake["Intake<br/>intake<br/>direct:intake"]
+  n_gap_analysis["Analysis<br/>gap-analysis<br/>agent:gap-analyzer"]
+  n_requirements["Requirements<br/>requirements<br/>direct:requirements"]
+  n_finalization["Finalization<br/>finalization<br/>direct:finalization"]
+  n_intake --> n_gap_analysis
+  n_gap_analysis --> n_requirements
+  n_requirements --> n_finalization

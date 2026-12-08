@@ -388,6 +388,110 @@ body.fam { margin:0; min-height:100vh; }
 .fam .dd-folds > summary { list-style:none; cursor:pointer; }
 .fam .dd-folds > summary::-webkit-details-marker { display:none; }
 
+/* The requirements page: the table's id and source cells, the question groups and their states, the band that counts what is open. */
+.fam .rq-id { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12px; line-height:16px; font-weight:600; color:var(--accent); white-space:nowrap; }
+.fam .rq-hint { font-weight:400; margin-left:6px; }
+.fam .rq-src { color:var(--dim); }
+.fam .doc-tiles .rq-open b { color:var(--warn); }
+.fam .rq-need { border-left-color:var(--warn); background:var(--warn-soft); }
+.fam .rq-need p { margin:4px 0 0; }
+.fam .rq-group { padding:0; overflow:hidden; }
+.fam .rq-group + .rq-group { margin-top:12px; }
+.fam .rq-gh { display:flex; align-items:baseline; justify-content:space-between; gap:8px; padding:10px 14px; background:var(--surface-2); border-bottom:1px solid var(--border); }
+.fam .rq-q { padding:10px 14px; border-bottom:1px solid var(--border); }
+.fam .rq-q:last-child { border-bottom:0; }
+.fam .rq-qt { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 10px; font-weight:600; }
+.fam .rq-qt > span:last-child { flex:1 1 240px; min-width:0; }
+.fam .rq-a, .fam .rq-w { margin-top:4px; padding-left:10px; border-left:3px solid var(--ok); }
+.fam .rq-w { border-left-color:var(--warn); color:var(--dim); }
+.fam .rq-w b { color:var(--text); }
+@media (max-width:900px) {
+  .fam .rq-tbl { min-width:0; }
+  .fam .rq-tbl th:nth-child(4), .fam .rq-tbl td:nth-child(4) { display:none; }
+  .fam .rq-tbl th:first-child, .fam .rq-tbl td:first-child { position:static; box-shadow:none; }
+  .fam .rq-tbl td:first-child { white-space:nowrap; }
+}
+
+/* The settings page: the bar's file status and Save kept in reach, the heading, a setting's row (label
+   and hint left, control right), its controls, the reviewers' cards, the notes and the files' text. */
+.fam.cfg-page > .fam-bar { position:sticky; top:0; z-index:10; }
+.fam.cfg-page .fs-toc { top:44px; height:calc(100vh - 44px); }
+.fam .cfg-file { display:inline-flex; align-items:center; gap:6px; min-width:0; overflow:hidden; font-size:12px; line-height:16px; color:var(--dim); white-space:nowrap; }
+.fam .cfg-file span { overflow:hidden; text-overflow:ellipsis; }
+.fam .cfg-file i { flex:none; width:8px; height:8px; border-radius:50%; background:var(--accent); }
+.fam .cfg-file.off i, .fam .cfg-file.clean i { background:var(--faint); }
+.fam .cfg-file.bad { color:var(--crit); } .fam .cfg-file.bad i { background:var(--crit); }
+.fam .cfg-file.ok { color:var(--ok); } .fam .cfg-file.ok i { background:var(--ok); }
+.fam .cfg-bar-save { flex:none; font:inherit; font-size:12px; cursor:pointer; }
+.fam .cfg-bar-save:disabled { background:var(--surface-2); border-color:var(--border); color:var(--faint); font-weight:400; cursor:default; }
+.fam .cfg-hero { padding:20px 16px 16px; background:var(--surface); border-bottom:1px solid var(--border); }
+.fam .cfg-hero-top { display:flex; flex-wrap:wrap; justify-content:space-between; gap:4px 12px; margin-bottom:6px; }
+.fam .cfg-hero p { max-width:640px; margin:6px 0 0; color:var(--dim); }
+.fam .cfg-body { padding:16px; max-width:920px; }
+.fam .cfg-body > * + * { margin-top:16px; }
+.fam .cfg-sec { scroll-margin-top:56px; }
+.fam .cfg-sec > header { margin-bottom:8px; }
+.fam .cfg-sec > header p { margin:2px 0 0; color:var(--dim); }
+.fam .cfg-sec > * + .scrollbox { margin-top:10px; }
+.fam .cfg-rows { border:1px solid var(--border); border-radius:10px; background:var(--surface); overflow:hidden; }
+.fam .cfg-row { display:flex; flex-wrap:wrap; align-items:center; gap:6px 16px; padding:10px 14px; border-bottom:1px solid var(--border); }
+.fam .cfg-row:last-child { border-bottom:0; }
+.fam .cfg-row.cfg-bad { background:var(--crit-soft); }
+.fam .cfg-l { flex:1 1 260px; min-width:0; }
+.fam .cfg-l b { display:block; font-weight:600; }
+.fam .cfg-l span { display:block; color:var(--dim); font-size:12px; line-height:17px; }
+.fam .cfg-c { flex:none; display:flex; align-items:center; gap:8px; }
+.fam .cfg-sub { flex:1 1 100%; }
+.fam .cfg-sub[hidden], .fam .cfg-err[hidden] { display:none; }
+.fam .cfg-err { flex:1 1 100%; color:var(--crit); font-size:12px; line-height:17px; font-weight:600; }
+.fam .cfg-seg button { padding:3px 9px; border:0; border-radius:6px; background:transparent; color:var(--dim); font:inherit; font-size:12px; line-height:16px; cursor:pointer; }
+.fam .cfg-seg button.on { background:var(--surface); color:var(--text); box-shadow:var(--shadow); }
+.fam .cfg-tg { position:relative; flex:none; width:34px; height:20px; padding:0; border:0; border-radius:10px; background:var(--border); cursor:pointer; }
+.fam .cfg-tg::after { content:""; position:absolute; top:2px; left:2px; width:16px; height:16px; border-radius:50%; background:var(--surface); box-shadow:var(--shadow); transition:left .15s; }
+.fam .cfg-tg.on { background:var(--accent); }
+.fam .cfg-tg.on::after { left:16px; }
+.fam .cfg-sel { font:inherit; font-size:12px; cursor:pointer; }
+.fam .cfg-sel.cfg-dflt { color:var(--dim); }
+.fam .cfg-step { display:inline-flex; align-items:center; border:1px solid var(--border); border-radius:7px; background:var(--surface); overflow:hidden; }
+.fam .cfg-step button { width:28px; height:28px; padding:0; border:0; background:transparent; color:var(--dim); font:inherit; cursor:pointer; }
+.fam .cfg-step input { width:44px; height:28px; padding:0; border:0; border-left:1px solid var(--border); border-right:1px solid var(--border); background:transparent; color:var(--text); font:inherit; font-weight:600; text-align:center; -moz-appearance:textfield; appearance:textfield; }
+.fam .cfg-step input::-webkit-inner-spin-button, .fam .cfg-step input::-webkit-outer-spin-button { -webkit-appearance:none; margin:0; }
+.fam .cfg-row.cfg-bad .cfg-step { border-color:var(--crit); }
+.fam .cfg-row.cfg-bad .cfg-step input { color:var(--crit); }
+.fam .cfg-agents td { vertical-align:middle; }
+.fam .cfg-agents td small { display:block; color:var(--dim); font-size:11.5px; line-height:16px; }
+.fam .cfg-agents tr:last-child td { border-bottom:0; }
+.fam .cfg-agents tr.cfg-bad td { background:var(--crit-soft); }
+.fam .cfg-link { padding:0; border:0; background:transparent; color:var(--accent); font:inherit; cursor:pointer; }
+.fam .cfg-revs { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
+.fam .cfg-revs.cfg-bad .cfg-rev { border-color:var(--crit); }
+.fam .cfg-revs > .cfg-err { grid-column:1 / -1; }
+.fam .cfg-rev.on { border-color:var(--accent); }
+.fam .cfg-rev-h { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:4px; font-weight:600; }
+.fam .cfg-rev p { margin:0; color:var(--dim); font-size:12px; line-height:17px; }
+.fam .cfg-foot { margin:8px 0 0; }
+.fam .cfg-note { display:flex; flex-wrap:wrap; align-items:center; gap:10px 16px; }
+.fam .cfg-note[hidden] { display:none; }
+.fam .cfg-note p, .fam .cfg-note ul { margin:4px 0 0; }
+.fam .cfg-note.ok { border-left-color:var(--ok); } .fam .cfg-note.warn { border-left-color:var(--warn); } .fam .cfg-note.crit { border-left-color:var(--crit); }
+.fam .cfg-grow { flex:1 1 300px; min-width:0; }
+.fam .cfg-file-h { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:14px; }
+.fam .cfg-code { margin:8px 0 0; padding:10px 12px; border:1px solid var(--border); border-radius:7px; background:var(--surface-2); font-size:12px; line-height:18px; white-space:pre; overflow-x:auto; color:var(--text); }
+.fam .cfg-code .cfg-ch { display:block; margin:0 -12px; padding:0 9px; border-left:3px solid var(--warn); background:var(--warn-soft); }
+@media (max-width:900px) {
+  .fam .cfg-file { flex:0 1 auto; }
+  .fam .cfg-hero { padding:16px 12px 12px; }
+  .fam .cfg-body { padding:12px; }
+  .fam .cfg-row { align-items:flex-start; }
+  .fam .cfg-c { flex:1 1 100%; flex-wrap:wrap; }
+  .fam .cfg-seg button { min-height:32px; }
+  .fam .cfg-revs { grid-template-columns:minmax(0,1fr); }
+  .fam .cfg-agents { min-width:520px; }
+}
+@media print {
+  .fam.cfg-page > .fam-bar { position:static; }
+}
+
 @media (max-width:900px) {
   .fam .doc-split { grid-template-columns:minmax(0,1fr); }
   .fam .fs-toc { display:none; }
