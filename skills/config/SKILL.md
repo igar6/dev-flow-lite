@@ -89,6 +89,8 @@ moved.
 | Setting | Where | Values | Default |
 |---|---|---|---|
 | Which reviewers run | `config.yml` → `workflows.development.reviewers` (and `workflows.performance.reviewers`) | a non-empty list of `spec-conformance`, `code-risk`, `simplicity` | all three |
+| Re-checks after a fix | `config.yml` → `workflows.development.max_rechecks` | whole number 0–10 | 2 |
+| Which reviewers re-check | `config.yml` → `workflows.development.recheck_scope` | `failing` (only reviewers with open findings) or `full` (the whole panel) | `failing` |
 
 - `spec-conformance` checks the code against the specification and its stories.
 - `code-risk` looks for bugs, security, error handling and performance risks.

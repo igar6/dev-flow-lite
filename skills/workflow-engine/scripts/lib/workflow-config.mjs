@@ -12,6 +12,8 @@
  *       auto_continue: [planning-approval] # take the gate's continue
  *       max_task_groups: 4                 # the plan's most task groups
  *       reviewers: [code-risk]             # the verification's review panel
+ *       max_rechecks: 3                    # the verification's re-checks after a fix
+ *       recheck_scope: full                # re-check the whole panel, not the failing reviewers
  *
  * `html_companions` has the shape and meaning of a definition's block: a
  * step's list replaces the one the definition, its overlays and the profile
@@ -37,6 +39,11 @@
  * `REVIEWER_STEMS`, for a workflow with a step run by the implementation
  * verifier; unset, all three review.
  *
+ * `max_rechecks` is a whole number from 0 to 10, the verification's automatic
+ * re-checks after a fix, unset two. `recheck_scope` is `failing` (only the
+ * reviewers with open findings re-check, the default) or `full` (the whole
+ * panel). Both need a workflow with a verification step, else they are ignored.
+ *
  * Nothing here is graph data. The block is judged against the folded graph —
  * the definition with every overlay and the profile applied — when a run is
  * frozen, and what survives is recorded in `orchestrator.options.workflow_config`
@@ -58,7 +65,7 @@ import { EXPLAINER_SUFFIX, explainerOf, isCompanionList } from './companions.mjs
 const CONFIG = path.join('.maister', 'config.yml');
 
 /** The keys one workflow's entry takes. */
-export const WORKFLOW_CONFIG_KEYS = ['html_companions', 'explainers', 'auto_continue', 'max_task_groups', 'reviewers'];
+export const WORKFLOW_CONFIG_KEYS = ['html_companions', 'explainers', 'auto_continue', 'max_task_groups', 'reviewers', 'max_rechecks', 'recheck_scope'];
 
 /** The verification's reviewers, by findings-file stem, in panel order. */
 export const REVIEWER_STEMS = ['spec-conformance', 'code-risk', 'simplicity'];
@@ -111,6 +118,7 @@ export function judgeWorkflowConfig({ entry, name, folded, file, project }) {
   }
   const nodes = isMap(folded?.nodes) ? folded.nodes : {};
   const config = {};
+  const verifies = Object.values(nodes).some(node => isMap(node) && node.uses === 'skill:implementation-verifier');
 
   if (Object.hasOwn(entry, 'html_companions')) {
     const block = entry.html_companions;
@@ -233,7 +241,6 @@ export function judgeWorkflowConfig({ entry, name, folded, file, project }) {
   if (Object.hasOwn(entry, 'reviewers')) {
     const list = entry.reviewers;
     const where = `${at}.reviewers`;
-    const verifies = Object.values(nodes).some(node => isMap(node) && node.uses === 'skill:implementation-verifier');
     if (!verifies) {
       warn(where, `${name} has no verification step, so nothing reads it; it is ignored`);
     } else if (!Array.isArray(list) || list.length === 0) {
@@ -246,6 +253,31 @@ export function judgeWorkflowConfig({ entry, name, folded, file, project }) {
       });
       if (kept.length) config.reviewers = REVIEWER_STEMS.filter(stem => kept.includes(stem));
       else warn(where, 'no reviewer is left, so all three review');
+    }
+  }
+
+  if (Object.hasOwn(entry, 'max_rechecks')) {
+    const value = entry.max_rechecks;
+    const where = `${at}.max_rechecks`;
+    const number = typeof value === 'string' && /^\d+$/.test(value.trim()) ? Number(value.trim()) : value;
+    if (!verifies) {
+      warn(where, `${name} has no verification step, so nothing reads it; it is ignored`);
+    } else if (!Number.isInteger(number) || number < 0 || number > 10) {
+      warn(where, `a whole number from 0 to 10 is expected, not ${describe(value)}; it is ignored, and the runner re-checks twice`);
+    } else {
+      config.max_rechecks = number;
+    }
+  }
+
+  if (Object.hasOwn(entry, 'recheck_scope')) {
+    const value = entry.recheck_scope;
+    const where = `${at}.recheck_scope`;
+    if (!verifies) {
+      warn(where, `${name} has no verification step, so nothing reads it; it is ignored`);
+    } else if (value !== 'failing' && value !== 'full') {
+      warn(where, `failing or full is expected, not ${describe(value)}; it is ignored, and only the failing reviewers re-check`);
+    } else {
+      config.recheck_scope = value;
     }
   }
   return { config: Object.keys(config).length ? config : null, warnings };

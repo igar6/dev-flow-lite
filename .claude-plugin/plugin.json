@@ -1,6 +1,6 @@
 {
   "name": "dev-flow-lite",
-  "version": "3.2.0",
+  "version": "3.2.1",
   "description": "A lite fork of the original plugin: structured, standards-aware development workflows for Claude Code",
   "types": "./types/index.d.ts",
   "author": {

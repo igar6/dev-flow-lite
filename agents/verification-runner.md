@@ -150,7 +150,7 @@ reviewers' shared contract is
 
    On a re-check the brief's `recheck.by_reviewer` names, by findings-file stem, the issues each
    review answers: send only those reviews, with `mode: recheck` and their ids, and list only
-   them in `chosen`. Under `recheck: tests-only` no review is sent and this step writes nothing.
+   them in `chosen`. Under `recheck: tests-only` no review is sent and this step writes nothing. When the frozen `orchestrator.options.workflow_config.recheck_scope` is `full`, a re-check is a full cycle instead (no `--recheck`, as after `review-brief-base-moved`): send the whole panel.
 7. **As each review returns**, record it done: one `verification_context.reviews` write with
    `done` holding every review returned so far, `chosen` unchanged. One write per return, never
    batched — the status line moves review by review. When the output its record names is missing,
@@ -216,7 +216,7 @@ With `fixes: off`, end with the verdict now (§ *Ending a dispatch*).
 ## The fix pass
 
 This section is the fix loop's policy — what is fixed without asking, the re-check kinds, the
-budget of two automatic re-checks, when to stop and hand a decision back, and the documents rule
+budget of automatic re-checks (`orchestrator.options.workflow_config.max_rechecks`, unset two), when to stop and hand a decision back, and the documents rule
 — and you carry it out:
 
 - **Batch, never one agent per finding.** Group every unfixed, fixable, non-risky critical and

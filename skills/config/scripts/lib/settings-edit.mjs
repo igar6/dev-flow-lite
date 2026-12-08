@@ -39,6 +39,8 @@ export const CONFIG_PATHS = Object.freeze({
   maxGroups: ['workflows', 'development', 'max_task_groups'],
   reviewers: ['workflows', 'development', 'reviewers'],
   reviewersPerf: ['workflows', 'performance', 'reviewers'],
+  maxRechecks: ['workflows', 'development', 'max_rechecks'],
+  recheckScope: ['workflows', 'development', 'recheck_scope'],
   autoContinue: ['workflows', 'development', 'auto_continue'],
   htmlOutput: ['html_output'],
   mockupFormat: ['mockup_format'],
@@ -436,6 +438,8 @@ export function initialState(model) {
     agents,
     maxGroups: v.maxGroups === null ? facts.maxGroups.default : number(v.maxGroups),
     reviewers: Array.isArray(v.reviewers) ? facts.reviewers.filter(stem => v.reviewers.includes(stem)) : [...facts.reviewers],
+    maxRechecks: v.maxRechecks === null ? facts.maxRechecks.default : number(v.maxRechecks),
+    recheckScope: v.recheckScope === null ? facts.recheckScope.default : v.recheckScope,
     mockupsOff: disable.includes('ui-mockups'),
     tddOff: disable.includes('tdd-red'),
     gates: Object.fromEntries(GATES.map(gate => [gate.id, auto.includes(gate.id)])),
@@ -447,7 +451,7 @@ export function initialState(model) {
 /** The fields of the form, each one control the unsaved count counts. */
 function fieldsOf(model) {
   return [
-    'depth', 'deepModel', ...model.agents.map(agent => `agent:${agent.name}`), 'maxGroups', 'reviewers',
+    'depth', 'deepModel', ...model.agents.map(agent => `agent:${agent.name}`), 'maxGroups', 'reviewers', 'maxRechecks', 'recheckScope',
     'mockupsOff', 'tddOff', ...GATES.map(gate => `gate:${gate.id}`), 'htmlOutput', 'mockupFormat',
   ];
 }
@@ -501,6 +505,9 @@ export function checkState(state, model) {
   const { min: low, max: high } = facts.maxGroups;
   judge('maxGroups', !(Number.isInteger(max) && max >= low && max <= high), `Choose a whole number from ${low} to ${high}.`);
   judge('reviewers', !(state.reviewers.length && state.reviewers.every(stem => facts.reviewers.includes(stem))), 'Keep at least one reviewer on. With none, the engine ignores the setting and all three review.');
+  const rechecks = whole(state.maxRechecks);
+  judge('maxRechecks', !(Number.isInteger(rechecks) && rechecks >= facts.maxRechecks.min && rechecks <= facts.maxRechecks.max), `Choose a whole number from ${facts.maxRechecks.min} to ${facts.maxRechecks.max}.`);
+  judge('recheckScope', !facts.recheckScope.values.includes(state.recheckScope), 'Choose Failing only or Full panel.');
   for (const gate of GATES) {
     if (!state.gates[gate.id] || !gate.stretch || !state[gate.stretch]) continue;
     judge(`gate:${gate.id}`, true, `That step is off under Workflow steps, so this checkpoint never comes. Set it back to Ask me.`);
@@ -567,6 +574,16 @@ export function planEdits(model, state) {
     values.maxGroups = Number(state.maxGroups) === facts.maxGroups.default ? null : numberOr(state.maxGroups);
     if (values.maxGroups === null) unset(CONFIG_PATHS.maxGroups);
     else set(CONFIG_PATHS.maxGroups, values.maxGroups);
+  }
+  if (changed.has('maxRechecks')) {
+    values.maxRechecks = Number(state.maxRechecks) === facts.maxRechecks.default ? null : numberOr(state.maxRechecks);
+    if (values.maxRechecks === null) unset(CONFIG_PATHS.maxRechecks);
+    else set(CONFIG_PATHS.maxRechecks, values.maxRechecks);
+  }
+  if (changed.has('recheckScope')) {
+    values.recheckScope = state.recheckScope === facts.recheckScope.default ? null : state.recheckScope;
+    if (values.recheckScope === null) unset(CONFIG_PATHS.recheckScope);
+    else set(CONFIG_PATHS.recheckScope, values.recheckScope);
   }
   if (changed.has('reviewers')) {
     const all = facts.reviewers.every(stem => state.reviewers.includes(stem));
@@ -806,12 +823,20 @@ function sectionBody(id, model) {
     ].join('');
   }
   if (id === 'rev') {
-    if (!can('reviewers')) return `<div class="cfg-rows">${row('reviewers', 'Reviewers', '', readOnly(), ro)}</div>`;
+    const rechecks = [
+      row('maxRechecks', 'Re-checks after a fix', 'How many times the reviewers check again after a fix. Zero: none.',
+        can('maxRechecks') ? `<span class="cfg-step"><button type="button" data-k="maxRechecks" data-step="-1" aria-label="One fewer">&minus;</button><input type="number" inputmode="numeric" min="${facts.maxRechecks.min}" max="${facts.maxRechecks.max}" data-k="maxRechecks" aria-label="Re-checks after a fix"><button type="button" data-k="maxRechecks" data-step="1" aria-label="One more">+</button></span>` : readOnly(),
+        can('maxRechecks') ? '' : ro),
+      row('recheckScope', 'Re-check scope', 'Failing only: the reviewers with open findings. Full panel: all of them.',
+        can('recheckScope') ? seg('recheckScope', [['failing', 'Failing only'], ['full', 'Full panel']]) : readOnly(),
+        can('recheckScope') ? '' : ro),
+    ].join('');
+    if (!can('reviewers')) return `<div class="cfg-rows">${row('reviewers', 'Reviewers', '', readOnly(), ro)}</div><div class="cfg-rows">${rechecks}</div>`;
     const cards = facts.reviewers.map(stem => {
       const [title, text] = REVIEWER_COPY[stem] ?? [stem, ''];
       return `<div class="card cfg-rev" data-rev="${stem}"><div class="cfg-rev-h">${escapeHtml(title)}${toggle('reviewer', title, stem)}</div><p>${escapeHtml(text)}</p></div>`;
     });
-    return `<div class="cfg-revs" data-row="reviewers">${cards.join('')}<div class="cfg-err" hidden></div></div><p class="t-meta cfg-foot">The tests and the project's other checks always run. With one reviewer left, keep Code risk. Applies to development and performance.</p>`;
+    return `<div class="cfg-revs" data-row="reviewers">${cards.join('')}<div class="cfg-err" hidden></div></div><p class="t-meta cfg-foot">The tests and the project's other checks always run. With one reviewer left, keep Code risk. Applies to development and performance.</p><div class="cfg-rows">${rechecks}</div>`;
   }
   if (id === 'steps') {
     const steps = can('steps');
@@ -916,7 +941,7 @@ export function bootSettingsPage(doc = document, win = window) {
     } else if (field.startsWith('gate:')) state.gates[field.slice(5)] = value === 'true';
     else if (field === 'mockupsOff' || field === 'tddOff') state[field] = value === 'true';
     else if (field === 'depth') state.depth = Number(value);
-    else if (field === 'maxGroups') state.maxGroups = /^\d+$/.test(String(value).trim()) ? Number(value) : value;
+    else if (field === 'maxGroups' || field === 'maxRechecks') state[field] = /^\d+$/.test(String(value).trim()) ? Number(value) : value;
     else state[field] = value;
     saved = null;
     if (note && (note.kind === 'saved' || note.kind === 'error')) note = null;
@@ -951,9 +976,9 @@ export function bootSettingsPage(doc = document, win = window) {
     }
     if (field === 'htmlOutput') return void set('htmlOutput', !state.htmlOutput);
     if (target.hasAttribute('data-step')) {
-      const now = Number(state.maxGroups);
-      const base = Number.isInteger(now) ? now : model.facts.maxGroups.default;
-      return void set('maxGroups', base + Number(target.getAttribute('data-step')));
+      const now = Number(state[field]);
+      const base = Number.isInteger(now) ? now : model.facts[field].default;
+      return void set(field, base + Number(target.getAttribute('data-step')));
     }
     if (target.hasAttribute('data-v')) set(field, target.getAttribute('data-v'));
   });
@@ -963,7 +988,7 @@ export function bootSettingsPage(doc = document, win = window) {
   });
   doc.addEventListener('input', event => {
     const field = event.target.getAttribute && event.target.getAttribute('data-k');
-    if (field === 'maxGroups' && event.target.tagName === 'INPUT') set('maxGroups', event.target.value.trim());
+    if ((field === 'maxGroups' || field === 'maxRechecks') && event.target.tagName === 'INPUT') set(field, event.target.value.trim());
   });
   win.addEventListener('beforeunload', event => {
     if (unsavedCount(state, model)) {
@@ -1171,8 +1196,9 @@ export function bootSettingsPage(doc = document, win = window) {
       html.classList.toggle('on', state.htmlOutput === true);
       html.setAttribute('aria-checked', String(state.htmlOutput === true));
     }
-    const input = $('input[data-k="maxGroups"]');
-    if (input && doc.activeElement !== input) input.value = String(state.maxGroups);
+    for (const input of $$('input[data-k="maxGroups"], input[data-k="maxRechecks"]')) {
+      if (doc.activeElement !== input) input.value = String(state[input.getAttribute('data-k')]);
+    }
     for (const sel of $$('select[data-k]')) {
       const field = sel.getAttribute('data-k');
       const value = current(field);

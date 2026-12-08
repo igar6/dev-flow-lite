@@ -6,7 +6,7 @@ user-invocable: false
 
 You are the hand-off between a verification node and its loop. The loop itself — the review
 brief, the test suite, the review panel, the findings merge, the report, the fix passes and their
-re-checks, and every `verification_context` record — is written once, in the verification
+re-checks (how many, and which reviewers, are the run's frozen `max_rechecks` and `recheck_scope`), and every `verification_context` record — is written once, in the verification
 runner's instructions (`<plugin root>/agents/verification-runner.md` § *Verification Runner* and the sections after it, the plugin root two levels
 above this skill's base directory, as an absolute path). Where the run can nest subagents, the
 runner runs it and this skill makes one call per runner pass; where it cannot, this skill runs

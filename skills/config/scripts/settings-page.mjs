@@ -84,6 +84,8 @@ export async function engineFacts() {
     models: [...CLAUDE_MODELS],
     mockupFormats: [...MOCKUP_FORMATS],
     maxGroups: { min: 1, max: 20, default: 4 },
+    maxRechecks: { min: 0, max: 10, default: 2 },
+    recheckScope: { values: ['failing', 'full'], default: 'failing' },
   };
 }
 
