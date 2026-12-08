@@ -3,32 +3,34 @@
    side drawn without a class; the page's script adds .dark when the system is set to dark.
    No colour, size or shape outside this file. */
 .fam {
-  --bg:#fbfaff; --surface:#ffffff; --surface-2:#f3f0fa; --surface-hover:#fcfbff; --border:#e6e1f2;
-  --text:#24212c; --dim:#645e73; --faint:#8e879e;
-  --accent:#7036d6; --accent-soft:#efe8fc; --on-accent:#fbfaff;
-  --ok:#0f7a37; --ok-soft:#ecfdf3; --warn:#805818; --warn-soft:#fbf3df;
-  --crit:#934638; --crit-soft:#fbede9; --info:#2563eb; --info-soft:#eff6ff;
+  --bg:#f6f7f9; --surface:#ffffff; --surface-2:#f0f2f5; --surface-hover:#f9fafb; --border:#e2e5ea;
+  --text:#1a1d23; --dim:#6b7280; --faint:#9ca3af;
+  --accent:#4f46e5; --accent-soft:#eef2ff; --on-accent:#ffffff;
+  --ok:#16a34a; --ok-soft:#ecfdf3; --warn:#d97706; --warn-soft:#fffbeb;
+  --crit:#dc2626; --crit-soft:#fef2f2; --info:#2563eb; --info-soft:#eff6ff;
   --stage:#ececee;
-  --shadow:0 1px 2px rgba(16,24,40,.05), 0 1px 3px rgba(16,24,40,.06);
-  --pop:0 12px 32px -6px rgba(36,33,44,.16), 0 2px 6px rgba(36,33,44,.06);
+  --shadow:0 1px 3px rgba(16,24,40,.07), 0 1px 2px rgba(16,24,40,.04);
+  --pop:0 12px 32px -6px rgba(16,24,40,.16), 0 2px 6px rgba(16,24,40,.06);
   background:var(--bg); color:var(--text);
   font:13px/18px -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
   text-align:left;
 }
 .fam.dark {
-  --bg:#131118; --surface:#1b1823; --surface-2:#25212f; --surface-hover:#211d2a; --border:#342e42;
-  --text:#ece9f3; --dim:#a9a2b9; --faint:#7b748c;
-  --accent:#a98df5; --accent-soft:#2c2348; --on-accent:#131118;
-  --ok:#5fd08a; --ok-soft:#12291c; --warn:#e0b45c; --warn-soft:#2e2410;
-  --crit:#f0998a; --crit-soft:#34191a; --info:#7aa7f7; --info-soft:#17233b;
+  --bg:#111418; --surface:#1a1f26; --surface-2:#232932; --surface-hover:#1e242c; --border:#2e3640;
+  --text:#e6e9ee; --dim:#9aa4b2; --faint:#6b7480;
+  --accent:#818cf8; --accent-soft:#26294a; --on-accent:#111418;
+  --ok:#4ade80; --ok-soft:#11291a; --warn:#fbbf24; --warn-soft:#2e2410;
+  --crit:#f87171; --crit-soft:#321616; --info:#60a5fa; --info-soft:#15233a;
   --stage:#0c0c0e;
-  --shadow:0 1px 2px rgba(0,0,0,.5), 0 1px 3px rgba(0,0,0,.4);
+  --shadow:0 1px 3px rgba(0,0,0,.4);
   --pop:0 12px 32px -6px rgba(0,0,0,.6), 0 2px 6px rgba(0,0,0,.4);
 }
 /* The bar: the run's title, the page's name, the "Pages" control with its menu and the light and
    dark switch, at the top of the page; inside another page's frame the control alone; never printed. */
 .fam .fam-bar { position:relative; display:flex; align-items:center; gap:10px; min-height:44px; padding:6px 14px; background:var(--surface); border-bottom:1px solid var(--border); color:var(--text); }
 .fam .fam-bar.fam-slim { min-height:36px; padding:4px 12px; }
+.fam .fam-back { flex:none; display:inline-flex; align-items:center; height:28px; padding:0 10px; border-radius:7px; background:var(--accent-soft); color:var(--accent); font-size:12.5px; font-weight:600; white-space:nowrap; text-decoration:none; }
+.fam .fam-back:hover { filter:brightness(.97); }
 .fam .fam-run { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:650; color:var(--text); text-decoration:none; }
 .fam a.fam-run { color:var(--accent); }
 .fam .fam-sep { flex:none; color:var(--faint); }
@@ -38,16 +40,16 @@
 .fam .fam-pages { display:inline-flex; align-items:center; gap:6px; height:28px; padding:0 10px; border:1px solid var(--border); border-radius:7px; background:var(--surface); color:var(--text); font:inherit; font-size:12px; line-height:16px; white-space:nowrap; cursor:pointer; }
 .fam .fam-pages[aria-expanded="true"] { background:var(--surface-2); }
 .fam .fam-caret { color:var(--faint); font-size:10px; }
-.fam .fam-menu { position:absolute; top:32px; left:0; z-index:20; min-width:240px; max-height:70vh; overflow-y:auto; background:var(--surface); border:1px solid var(--border); border-radius:10px; box-shadow:var(--pop); padding:6px; }
+.fam .fam-menu { position:absolute; top:32px; left:0; z-index:20; min-width:300px; max-height:70vh; overflow-y:auto; background:var(--surface); border:1px solid var(--border); border-radius:10px; box-shadow:var(--pop); padding:6px; }
 .fam .fam-menu[hidden] { display:none; }
 .fam .fam-group { padding:8px 8px 2px; font-size:11px; line-height:16px; text-transform:uppercase; letter-spacing:1.2px; color:var(--dim); font-weight:600; }
 .fam .fam-row { display:flex; align-items:center; gap:8px; min-height:30px; padding:4px 8px; border-radius:7px; color:var(--text); font-size:13px; line-height:18px; text-decoration:none; }
 .fam .fam-row:hover { background:var(--surface-hover); }
 .fam .fam-row.fam-cur { background:var(--accent-soft); color:var(--accent); font-weight:600; }
-.fam .fam-end { margin-left:auto; padding-left:16px; color:var(--dim); font-size:11.5px; font-weight:400; }
+.fam .fam-end { margin-left:auto; padding-left:16px; color:var(--dim); font-size:11.5px; font-weight:400; white-space:nowrap; }
 .fam .fam-nt { font-size:11px; }
 .fam .fam-switch { flex:none; display:inline-flex; width:28px; height:28px; align-items:center; justify-content:center; padding:0; border:1px solid var(--border); border-radius:7px; background:var(--surface); color:var(--dim); font:inherit; cursor:pointer; }
-.fam .fam-switch:focus-visible, .fam .fam-pages:focus-visible, .fam .fam-run:focus-visible, .fam .fam-row:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+.fam .fam-back:focus-visible, .fam .fam-switch:focus-visible, .fam .fam-pages:focus-visible, .fam .fam-run:focus-visible, .fam .fam-row:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
 @media (max-width:900px) {
   .fam .fam-bar { gap:8px; padding-left:12px; padding-right:12px; }
   .fam .fam-sep, .fam .fam-here { display:none; }
@@ -246,6 +248,17 @@
 .fam .db-question { white-space:pre-line; max-width:720px; }
 .fam .db-answer { margin-top:4px; }
 .fam .db-outcome { max-width:760px; font-weight:600; }
+.fam .db-tiles { display:grid; grid-template-columns:repeat(auto-fill, minmax(190px, 1fr)); gap:8px; margin-top:14px; }
+.fam .db-tile { display:flex; flex-direction:column; align-items:stretch; gap:4px; padding:10px 12px; text-align:left; font:inherit; color:var(--text); background:var(--surface); border:1px solid var(--border); border-radius:10px; cursor:pointer; }
+.fam .db-tile:hover { background:var(--surface-hover); border-color:var(--accent); }
+.fam .db-tile.on { background:var(--accent-soft); border-color:var(--accent); }
+.fam .db-tile:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+.fam .db-tile-hd { display:flex; align-items:center; gap:6px; }
+.fam .db-tile-hd .db-time { margin-left:auto; }
+.fam .db-tile-txt { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+.fam .db-tilebody { margin-top:12px; padding:12px 14px; border:1px solid var(--border); border-radius:10px; background:var(--surface); }
+.fam .db-tilebody .over:first-child, .fam .db-tilebody p:first-child { margin-top:0; }
+.fam .db-tilehint { margin-top:8px; }
 .fam .db-pct { margin-left:6px; }
 .fam .strip i.warn { background:var(--warn); } .fam .strip i.crit { background:var(--crit); }
 .fam .db-prow[role="button"] { cursor:pointer; }
@@ -420,14 +433,14 @@ body.fam { margin:0; min-height:100vh; }
    or a preformatted block kept on one page where it fits on one. */
 @media print {
   .fam.dark {
-    --bg:#fbfaff; --surface:#ffffff; --surface-2:#f3f0fa; --surface-hover:#fcfbff; --border:#e6e1f2;
-    --text:#24212c; --dim:#645e73; --faint:#8e879e;
-    --accent:#7036d6; --accent-soft:#efe8fc; --on-accent:#fbfaff;
-    --ok:#0f7a37; --ok-soft:#ecfdf3; --warn:#805818; --warn-soft:#fbf3df;
-    --crit:#934638; --crit-soft:#fbede9; --info:#2563eb; --info-soft:#eff6ff;
+    --bg:#f6f7f9; --surface:#ffffff; --surface-2:#f0f2f5; --surface-hover:#f9fafb; --border:#e2e5ea;
+    --text:#1a1d23; --dim:#6b7280; --faint:#9ca3af;
+    --accent:#4f46e5; --accent-soft:#eef2ff; --on-accent:#ffffff;
+    --ok:#16a34a; --ok-soft:#ecfdf3; --warn:#d97706; --warn-soft:#fffbeb;
+    --crit:#dc2626; --crit-soft:#fef2f2; --info:#2563eb; --info-soft:#eff6ff;
     --stage:#ececee;
-    --shadow:0 1px 2px rgba(16,24,40,.05), 0 1px 3px rgba(16,24,40,.06);
-    --pop:0 12px 32px -6px rgba(36,33,44,.16), 0 2px 6px rgba(36,33,44,.06);
+    --shadow:0 1px 3px rgba(16,24,40,.07), 0 1px 2px rgba(16,24,40,.04);
+    --pop:0 12px 32px -6px rgba(16,24,40,.16), 0 2px 6px rgba(16,24,40,.06);
   }
   .fam .fs-toc, .fam .fs-tocfold { display:none; }
   .fam .doc-split { grid-template-columns:minmax(0,1fr); }

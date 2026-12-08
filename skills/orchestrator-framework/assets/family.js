@@ -39,9 +39,9 @@ var MAISTER_FAMILY = (function () {
 
   /**
    * The pages menu's lines from the data's `pages`, written entries only, in their order: the
-   * dashboard; each phase's title as a group label over its document rows; the group
-   * "Explainers"; the group "Mockups". A line is `{group}` or `{name, href, current}`, `current`
-   * on the row whose address is `page`.
+   * dashboard; the group "Documents" over every phase's documents, each row ending in its phase's
+   * title; the group "Explainers"; the group "Mockups". A line is `{group}` or
+   * `{name, href, current, end}`, `current` on the row whose address is `page`.
    */
   function menuOf(data, page) {
     var lines = [];
@@ -56,14 +56,27 @@ var MAISTER_FAMILY = (function () {
       var entry = data.pages[j];
       if (!entry || !entry.written || typeof entry.href !== 'string') continue;
       var group = null;
+      var end = null;
       if (entry.kind === 'explainer') group = 'Explainers';
       else if (entry.kind === 'mockups') group = 'Mockups';
-      else if (entry.kind !== 'dashboard') group = titles[entry.phase] || entry.phase || '';
+      else if (entry.kind !== 'dashboard') {
+        group = 'Documents';
+        end = titles[entry.phase] || entry.phase || null;
+      }
       if (group !== null && group !== label) lines.push({ group: group });
       label = group;
-      lines.push({ name: entry.name || entry.href, href: entry.href, current: entry.href === page });
+      lines.push({ name: entry.name || entry.href, href: entry.href, current: entry.href === page, end: end });
     }
     return lines;
+  }
+
+  /** The dashboard's name as the pages list gives it, for the bar's way back. */
+  function dashboardName(data) {
+    for (var i = 0; i < data.pages.length; i++) {
+      var entry = data.pages[i];
+      if (entry && entry.kind === 'dashboard' && entry.name) return entry.name;
+    }
+    return 'Dashboard';
   }
 
   /** The prefix that turns an address from the run directory into one from this page: the dashboard's folder. */
@@ -112,6 +125,8 @@ var MAISTER_FAMILY = (function () {
       if (line.current) {
         row.setAttribute('aria-current', 'page');
         row.appendChild(part(doc, 'span', 'fam-end', 'this page'));
+      } else if (line.end) {
+        row.appendChild(part(doc, 'span', 'fam-end', line.end));
       }
       rows.push(row);
       menu.appendChild(row);
@@ -242,6 +257,12 @@ var MAISTER_FAMILY = (function () {
       return el;
     }
     var home = listed && typeof opts.home === 'string' && opts.home !== '';
+    if (home) {
+      // Every page but the dashboard leads back to it first.
+      var back = part(doc, 'a', 'fam-back', '\u2190 ' + dashboardName(data));
+      back.setAttribute('href', opts.home);
+      el.appendChild(back);
+    }
     var run = part(doc, home ? 'a' : 'span', 'fam-run', title);
     if (home) run.setAttribute('href', opts.home);
     el.appendChild(run);

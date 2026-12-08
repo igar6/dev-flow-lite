@@ -40,9 +40,9 @@ var MAISTER_FAMILY = (function () {
 
   /**
    * The pages menu's lines from the data's `pages`, written entries only, in their order: the
-   * dashboard; each phase's title as a group label over its document rows; the group
-   * "Explainers"; the group "Mockups". A line is `{group}` or `{name, href, current}`, `current`
-   * on the row whose address is `page`.
+   * dashboard; the group "Documents" over every phase's documents, each row ending in its phase's
+   * title; the group "Explainers"; the group "Mockups". A line is `{group}` or
+   * `{name, href, current, end}`, `current` on the row whose address is `page`.
    */
   function menuOf(data, page) {
     var lines = [];
@@ -57,14 +57,27 @@ var MAISTER_FAMILY = (function () {
       var entry = data.pages[j];
       if (!entry || !entry.written || typeof entry.href !== 'string') continue;
       var group = null;
+      var end = null;
       if (entry.kind === 'explainer') group = 'Explainers';
       else if (entry.kind === 'mockups') group = 'Mockups';
-      else if (entry.kind !== 'dashboard') group = titles[entry.phase] || entry.phase || '';
+      else if (entry.kind !== 'dashboard') {
+        group = 'Documents';
+        end = titles[entry.phase] || entry.phase || null;
+      }
       if (group !== null && group !== label) lines.push({ group: group });
       label = group;
-      lines.push({ name: entry.name || entry.href, href: entry.href, current: entry.href === page });
+      lines.push({ name: entry.name || entry.href, href: entry.href, current: entry.href === page, end: end });
     }
     return lines;
+  }
+
+  /** The dashboard's name as the pages list gives it, for the bar's way back. */
+  function dashboardName(data) {
+    for (var i = 0; i < data.pages.length; i++) {
+      var entry = data.pages[i];
+      if (entry && entry.kind === 'dashboard' && entry.name) return entry.name;
+    }
+    return 'Dashboard';
   }
 
   /** The prefix that turns an address from the run directory into one from this page: the dashboard's folder. */
@@ -113,6 +126,8 @@ var MAISTER_FAMILY = (function () {
       if (line.current) {
         row.setAttribute('aria-current', 'page');
         row.appendChild(part(doc, 'span', 'fam-end', 'this page'));
+      } else if (line.end) {
+        row.appendChild(part(doc, 'span', 'fam-end', line.end));
       }
       rows.push(row);
       menu.appendChild(row);
@@ -243,6 +258,12 @@ var MAISTER_FAMILY = (function () {
       return el;
     }
     var home = listed && typeof opts.home === 'string' && opts.home !== '';
+    if (home) {
+      // Every page but the dashboard leads back to it first.
+      var back = part(doc, 'a', 'fam-back', '\u2190 ' + dashboardName(data));
+      back.setAttribute('href', opts.home);
+      el.appendChild(back);
+    }
     var run = part(doc, home ? 'a' : 'span', 'fam-run', title);
     if (home) run.setAttribute('href', opts.home);
     el.appendChild(run);
@@ -472,7 +493,9 @@ let lastSnapshot = null;   // the data last drawn, as JSON: a change is a change
 let lastChangeTs = 0;      // when the data last changed
 let lastReadTs = 0;        // when the data file was last read
 let lastData = null;
-let picked = null;          // the phase a reader picked: an id, "" for the whole run, null for the page's own choice
+let pickedTile = null;              // the finished run's tile a reader picked
+const openPhases = new Set();     // rows a reader opened
+const closedPhases = new Set();   // rows a reader closed that open by default
 let descOpen = false;
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -565,6 +588,16 @@ function fmtClock(value) {
   return two(d.getHours()) + ":" + two(d.getMinutes());
 }
 /* A span of time in words: "6 min", "1 h 12 min". */
+/* A headline the engine cut at its 120 characters ends in "…": shown up to its last whole clause instead, when one is long enough. */
+function whole(text) {
+  const t = String(text || "").trim();
+  if (!t.endsWith("…")) return t;
+  const body = t.slice(0, -1).trimEnd();
+  let at = -1;
+  for (const mark of ["; ", ". ", ": ", ", ", " — ", " - "]) at = Math.max(at, body.lastIndexOf(mark));
+  return at >= body.length * 0.4 ? body.slice(0, at).replace(/[\s;:,.—-]+$/, "") : t;
+}
+
 function fmtSpan(ms) {
   if (!(ms >= 0)) return null;
   const m = Math.floor(ms / 60000);
@@ -658,7 +691,14 @@ function coveredBy(d, ph, a) {
     (p.kind === "mockups" && p.phase === ph.id && (a.path === mockupFolder(p.href) || String(a.path).indexOf(mockupFolder(p.href) + "/") === 0)));
 }
 
-/* ===== kept helpers ===== */
+/* ===== the lead band ===== */
+
+function phaseStrip(phases) {
+  const done = doneCount(phases);
+  const pct = phases.length ? Math.round(done / phases.length * 100) : 0;
+  const cells = phases.map(p => '<i class="' + ({ completed: "ok", skipped: "skip", in_progress: "run", failed: "crit" }[p.status] || "") + '"></i>').join("");
+  return '<div class="strip" title="' + pct + '% of phases">' + cells + '<span class="t-meta db-pct">' + pct + '%</span></div>';
+}
 
 const GROUP_TONE = { done: "ok", skipped: "skip", running: "run", reverted: "warn" };
 function words(ids) { return ids.length < 2 ? ids.join("") : ids.slice(0, -1).join(", ") + " and " + ids[ids.length - 1]; }
@@ -683,6 +723,11 @@ function waveParts(d, ph) {
   return strip + '<p class="t-body">' + lead + text + count + (plan ? pageLink(plan.href, plan.name) : "") + '</p>';
 }
 
+function band(kind, tone, label, meta, body) {
+  return '<div class="band' + (tone ? " " + tone : "") + ' fs-lead db-band db-lead" data-band="' + kind + '">' +
+    '<div class="fs-hd"><span class="over">' + label + '</span>' + (meta ? '<span class="t-meta fs-r">' + meta + '</span>' : "") + '</div>' + body + '</div>';
+}
+
 /* The answer a checkpoint was stopped with: the gate card's, else the last answer recorded among the phase's decisions (a run asked in the terminal has no gate card). */
 function stopAnswer(ph) {
   if (ph.gate && ph.gate.answer) return ph.gate.answer;
@@ -690,12 +735,114 @@ function stopAnswer(ph) {
   return answered.length ? answered[answered.length - 1].decision : "";
 }
 
+/* The band the moment calls for, first match: stopped, done, a checkpoint waits, a phase runs, between phases, nothing started. */
+function leadBand(d, now) {
+  const t = d.task || {};
+  const phases = phasesOf(d);
+  const total = phases.length;
+  const done = doneCount(phases);
+  const count = done + " of " + total + " phases";
+  if (t.status === "stopped" || t.status === "failed") {
+    const failed = phases.find(p => p.status === "failed");
+    let body = "";
+    if (failed) {
+      body = '<div class="fs-hd"><span class="t-title">' + esc(failed.name || failed.id) + '</span><span class="pill crit fs-r">failed</span></div>' +
+        (failed.headline ? '<p class="t-body">' + esc(whole(failed.headline)) + '</p>' : "");
+    } else {
+      const first = phases.findIndex(p => p.stopped === true);
+      const at = first < 0 ? null : phases.slice(0, first).filter(p => p.status === "completed").pop();
+      if (at) {
+        body = '<div class="t-title">' + esc(at.name || at.id) + '</div>' +
+          (stopAnswer(at) ? '<p class="t-body">Answered: <b>' + esc(stopAnswer(at)) + '</b></p>' : "");
+      }
+    }
+    return band("stopped", "crit", "Stopped", count, body);
+  }
+  if (t.status === "completed") {
+    const ended = phases.map(p => stampOf(p.completed)).filter(at => at !== null);
+    const begun = phases.map(p => stampOf(p.started)).filter(at => at !== null);
+    const last = ended.length ? Math.max.apply(null, ended) : null;
+    const meta = [total + " of " + total + " phases"];
+    if (last !== null) meta.push("finished " + esc(fmtWhen(new Date(last).toISOString())));
+    if (last !== null && begun.length) meta.push("took " + esc(fmtSpan(last - Math.min.apply(null, begun))));
+    const outcome = phases.filter(p => p.status === "completed" && p.headline).pop();
+    const links = ["product-brief.html", "implementation-verification.html"].map(suffix => pageAt(d, suffix)).filter(Boolean);
+    return band("done", "ok", "Done", meta.join(" · "),
+      (outcome ? '<div class="t-sect db-outcome">' + esc(whole(outcome.headline)) + '</div>' : "") +
+      (links.length ? '<div class="db-links t-read">' + links.map(p => pageLink(p.href, p.name)).join(" ") + '</div>' : "") +
+      phaseTiles(d, phases, now));
+  }
+  const waiting = d.waiting && typeof d.waiting === "object" ? d.waiting : null;
+  if (waiting) {
+    const first = list(waiting.read_first).find(entry => entry && entry.href);
+    const named = first ? (pagesOf(d).find(p => p.href === first.href) || { name: fileName(first.path || first.href) }).name : null;
+    return band("needs-you", "warn", "Needs you",
+      esc(waiting.title || waiting.node) + " · waiting for " + elapsed(waiting.since, now) + " · " + count,
+      '<div class="t-title db-question">' + esc(waiting.question) + '</div>' + phaseStrip(phases) +
+      (first ? '<div class="db-kv t-read"><span class="dim">Read first</span> ' + pageLink(first.href, named) + '</div>' : "") +
+      '<p class="t-read db-answer"><b>Answer in the terminal.</b></p>');
+  }
+  const running = phases.find(p => p.status === "in_progress");
+  if (running) {
+    return band("running", "", "Running", count,
+      '<div class="fs-hd"><span class="t-title">' + esc(running.name || running.id) + '</span>' +
+        (running.started ? '<span class="pill acc fs-r"><span class="dot run"></span>running for ' + elapsed(running.started, now) + '</span>' : "") + '</div>' +
+      phaseStrip(phases) +
+      (t.current_activity ? '<p class="t-body">Now: ' + esc(t.current_activity) + '</p>' : "") +
+      waveParts(d, running));
+  }
+  if (phases.some(p => p.status !== "pending")) {
+    const next = phases.find(p => !isEnded(p));
+    return band("between", "", "Running", count, (next ? '<div class="t-title">' + esc(next.name || next.id) + '</div>' : "") + phaseStrip(phases));
+  }
+  return band("starting", "", "Starting", esc(t.type || "workflow"), phases.length ? '<div class="t-title">First phase: ' + esc(phases[0].name || phases[0].id) + '</div>' : "");
+}
+
+/* The finished run's phases as tiles: picking one shows what that phase did, below the tiles. */
+function phaseTiles(d, phases, now) {
+  const shown = phases.filter(p => p.status === "completed" || p.status === "failed");
+  if (!shown.length) return "";
+  const picked = shown.find(p => String(p.id || p.name) === pickedTile) || null;
+  return '<div class="db-tiles">' + shown.map(ph => {
+    const id = String(ph.id || ph.name);
+    const time = phaseTime(ph, now);
+    const counts = [];
+    const decs = list(ph.decisions).filter(x => !x.earlier).length;
+    if (decs) counts.push(plural(decs, "decision"));
+    if (list(ph.risks).length) counts.push(plural(list(ph.risks).length, "risk"));
+    if (list(ph.artifacts).length) counts.push(plural(list(ph.artifacts).length, "document"));
+    return '<button type="button" class="db-tile' + (picked === ph ? " on" : "") + '" data-tile="' + esc(id) + '" aria-pressed="' + (picked === ph) + '">' +
+      '<span class="db-tile-hd"><span class="dot ' + (ph.status === "failed" ? "crit" : "ok") + '"></span><b>' + esc(ph.name || ph.id) + '</b>' +
+        (time ? '<span class="db-time">' + esc(time) + '</span>' : "") + '</span>' +
+      (ph.headline ? '<span class="t-meta db-tile-txt">' + esc(whole(ph.headline)) + '</span>' : "") +
+      (counts.length ? '<span class="t-meta db-tile-n">' + esc(counts.join(" · ")) + '</span>' : "") +
+    '</button>';
+  }).join("") + '</div>' +
+  (picked ? '<div class="db-tilebody">' + phaseBody(d, picked) + '</div>' : '<p class="t-meta db-tilehint">Pick a phase to see what it did.</p>');
+}
+
+/* ===== the about strip ===== */
+
 const STATUS_TONE = { in_progress: "acc", completed: "ok", failed: "crit", stopped: "crit", blocked: "warn" };
 function updatedText(d, now) {
   const t = d.task || {};
   if (t.status === "completed" || t.status === "failed" || t.status === "stopped") return "updated " + (fmtWhen(d.generated) || "");
   return "updated " + fmtAgo(now - (lastChangeTs || now));
 }
+function aboutStrip(d, now) {
+  const t = d.task || {};
+  const status = t.status || "pending";
+  return '<div class="db-about">' +
+    (t.description ? '<details class="db-descfold"' + (descOpen ? " open" : "") + '><summary class="t-meta db-desc" title="open the whole description">' + esc(t.description) + '</summary></details>' : "") +
+    '<span class="t-meta">' + esc(t.type || "workflow") + '</span>' +
+    '<span class="pill' + (STATUS_TONE[status] ? " " + STATUS_TONE[status] : "") + '">' + esc(String(status).replace(/_/g, " ")) + '</span>' +
+    '<span class="t-meta db-updated" id="dbUpdated">' + esc(updatedText(d, now)) + '</span>' +
+    (t.path ? '<code class="fs-path">' + esc(t.path) + '</code>' : "") +
+  '</div>';
+}
+
+/* ===== the phases ===== */
+
 function phaseTime(ph, now) {
   const st = stampOf(ph.started);
   const en = stampOf(ph.completed);
@@ -703,6 +850,134 @@ function phaseTime(ph, now) {
   if (ph.status === "in_progress" && st !== null) return fmtDur(now - st);
   return null;
 }
+
+function isOpen(ph) {
+  const id = String(ph.id || ph.name);
+  if (openPhases.has(id)) return true;
+  return ph.status === "in_progress" && !closedPhases.has(id);
+}
+
+/* A registered file's row in its phase. A page the data lists is a link only once it is written: a file is given its page's address before the page is drawn. */
+function artifactRow(d, a) {
+  const page = pagesOf(d).find(p => p.href === a.html || p.href.split("#")[0] === a.path);
+  if (page && page.written) return '<div class="db-line t-body">' + pageLink(page.href, page.name) + (page.changing ? ' <span class="pill acc">changes as the work goes</span>' : "") + '</div>';
+  if (page) return '<div class="db-line t-body dim">' + notWritten(page) + '</div>';
+  if (a.html) return '<div class="db-line t-body">' + pageLink(a.html, a.label || fileName(a.path)) + '</div>';
+  return '<div class="db-line t-body"><span class="fs-plain">' + esc(a.path) + '</span> <span class="t-meta">no page</span></div>';
+}
+
+function decisionLine(dx) {
+  return '<div class="db-line t-body">' + esc(dx.decision || dx) +
+    (dx.rationale ? ' <span class="dim">— ' + esc(dx.rationale) + '</span>' : "") +
+    (dx.note ? ' <span class="dim">— ' + esc(dx.note) + '</span>' : "") +
+    sourceChip(dx) + triageMarks(dx) + earlierNote(dx) + '</div>';
+}
+
+function phaseBody(d, ph) {
+  const decs = list(ph.decisions);
+  const risks = list(ph.risks);
+  const fixes = list(ph.fixes);
+  const arts = list(ph.artifacts);
+  const absent = list(ph.absent);
+  const notes = progressNotes(ph);
+  const mock = pagesOf(d).filter(p => p.phase === ph.id && p.kind === "mockups" && p.written);
+  const inMock = a => mock.some(p => a.path === mockupFolder(p.href) || String(a.path).indexOf(mockupFolder(p.href) + "/") === 0);
+  return (ph.headline ? '<p class="t-body"><b>' + esc(whole(ph.headline)) + '</b></p>' : "") +
+    (ph.summary && ph.status !== "skipped" ? '<p class="t-body">' + esc(ph.summary) + '</p>' : "") +
+    (fixes.length ? '<div class="over">Fixed by the run</div>' + fixes.map(f => '<div class="db-line t-body">' + fixHtml(f) + '</div>').join("") : "") +
+    (decs.length ? '<div class="over">Decisions</div>' + decs.map(decisionLine).join("") : "") +
+    '<div class="over">Open questions and risks</div>' +
+    (risks.length ? byTag(risks).map(r => '<div class="db-line t-body' + (r.tag === "resolved" ? " dim" : "") + '">' + riskHtml(r) + '</div>').join("") : '<div class="db-line t-body dim">None recorded in this phase.</div>') +
+    (arts.length || absent.length || mock.length ? '<div class="over">Documents</div>' +
+      arts.filter(a => !inMock(a)).map(a => artifactRow(d, a)).join("") +
+      mock.map(p => '<div class="db-line t-body">' + pageLink(p.href, p.name) + '</div>').join("") +
+      absent.map(x => '<div class="db-line t-body dim">' + esc(fileName(x.path || x.artifact)) + ' — not produced: ' + esc(x.reason) + '</div>').join("") : "") +
+    (notes.length ? '<div class="over">Skipped and sent-back groups</div>' + notes.map(n => '<div class="db-line t-body"><b>' + esc(n.kind) + '</b> — ' + esc(n.text) + '</div>').join("") : "") +
+    (ph.gate ? '<div class="db-line t-body">Checkpoint: ' + esc(ph.gate.question || "") + (ph.gate.answer ? ' → <b>' + esc(ph.gate.answer) + '</b>' : "") + '</div>' : "");
+}
+
+function phaseRow(d, ph, now) {
+  const id = String(ph.id || ph.name);
+  const st = ph.status || "pending";
+  const waitingHere = !!(d.waiting && typeof d.waiting === "object" && d.waiting.node === ph.id);
+  const decsNow = list(ph.decisions).filter(x => !x.earlier).length;
+  const risks = list(ph.risks).length;
+  const fixes = list(ph.fixes).length;
+  const arts = list(ph.artifacts).length;
+  const prog = progressLine(ph);
+  const time = phaseTime(ph, now);
+  const dot = waitingHere ? "warn" : ({ completed: "ok", in_progress: "run", failed: "crit", skipped: "skip" }[st] || "todo");
+  const meta = waitingHere ? "A checkpoint: waits for your answer in the terminal."
+    : st === "skipped" ? (ph.stopped === true ? "Stopped" : "Skipped") + (ph.skip_reason ? ": " + ph.skip_reason : "")
+    : (ph.headline || "");
+  const hasBody = decsNow || list(ph.decisions).length || risks || fixes || arts || list(ph.absent).length || ph.gate || progressNotes(ph).length ||
+    (ph.summary && st !== "skipped") || ph.headline || waitingHere;
+  const tags = st === "pending" && !waitingHere ? '<span class="db-tags">not started</span>' :
+    '<span class="db-tags">' +
+      (waitingHere ? '<span class="pill warn">waits for you</span>' : "") +
+      (st === "in_progress" && !waitingHere ? '<span class="pill acc">running</span>' : "") +
+      (st === "failed" ? '<span class="pill crit">failed</span>' : "") +
+      (prog ? '<span class="pill ok">' + esc(prog) + '</span>' : "") +
+      (ph.attempt > 1 ? '<span class="pill">attempt ' + esc(ph.attempt) + '</span>' : "") +
+      (ph.delegation ? '<span class="pill">' + esc(ph.delegation) + '</span>' : "") +
+      (fixes ? '<span class="pill ok">' + fixes + ' fixed</span>' : "") +
+      (decsNow ? '<span class="pill acc">' + plural(decsNow, "decision") + '</span>' : "") +
+      (risks ? '<span class="pill warn">' + plural(risks, "risk") + '</span>' : "") +
+      (arts ? '<span class="pill">' + plural(arts, "document") + '</span>' : "") +
+      (time ? '<span class="db-time">' + esc(time) + '</span>' : "") +
+    '</span>';
+  const head = '<span class="dot ' + dot + '"></span><span class="db-pw"><b>' + esc(ph.name || ph.id) + '</b>' +
+    (meta ? '<span class="t-meta">' + esc(meta) + '</span>' : "") + '</span>' + tags;
+  const dim = st === "skipped" || (st === "pending" && !waitingHere) ? " dim" : "";
+  if (!hasBody || (st === "skipped" && !(decsNow || risks || fixes || arts || ph.gate))) return '<div class="db-prow' + dim + '">' + head + '</div>';
+  const open = isOpen(ph);
+  return '<div class="db-prow' + dim + (open ? " open" : "") + '" role="button" tabindex="0" aria-expanded="' + open + '" data-id="' + esc(id) + '">' + head +
+    '<span class="fs-chev' + (open ? " up" : "") + '"></span></div>' +
+    '<div class="db-body"' + (open ? "" : " hidden") + '>' + phaseBody(d, ph) + '</div>';
+}
+
+function phasesCard(d, now) {
+  const phases = phasesOf(d);
+  if (!phases.length) return '<div class="card db-phases"><div class="fs-hd"><span class="over">Phases</span></div><div class="db-line t-body dim">No phases reported yet.</div></div>';
+  return '<div class="card db-phases"><div class="fs-hd"><span class="over">Phases</span><span class="t-meta fs-r">' + doneCount(phases) + ' of ' + phases.length + '</span>' +
+    '<span class="db-tools"><button type="button" class="ctl plain" data-act="expand">Expand all</button><button type="button" class="ctl plain" data-act="collapse">Collapse all</button></span></div>' +
+    '<div class="db-rows">' + phases.map(ph => phaseRow(d, ph, now)).join("") + '</div></div>';
+}
+
+/* ===== the documents ===== */
+
+/* The "Documents" card's rows: each page the data lists, each sanctioned absence, each registered file with no page. */
+function documentRows(d) {
+  const phases = phasesOf(d);
+  const rows = [];
+  for (const p of pagesOf(d)) {
+    if (p.kind === "dashboard") continue;
+    const end = p.kind === "explainer" ? "Explainer" : p.kind === "mockups" ? "Mockups" : phaseName(d, p.phase);
+    if (p.written) rows.push('<div class="db-drow">' + pageLink(p.href, p.name) + '<span class="end">' + esc(end) + (p.changing ? " · changes as the work goes" : "") + '</span></div>');
+    else rows.push('<div class="db-drow dim">' + notWritten(p) + '</div>');
+  }
+  for (const ph of phases) {
+    for (const x of list(ph.absent)) rows.push('<div class="db-drow dim">' + esc(fileName(x.path || x.artifact)) + ' — not produced: ' + esc(x.reason) + '</div>');
+  }
+  const seen = new Set();
+  for (const ph of phases) {
+    for (const a of list(ph.artifacts)) {
+      if (!a || !a.path || seen.has(a.path) || coveredBy(d, ph, a)) continue;
+      seen.add(a.path);
+      if (a.html) rows.push('<div class="db-drow">' + pageLink(a.html, a.label || fileName(a.path)) + '<span class="end">' + esc(ph.name || ph.id) + '</span></div>');
+      else rows.push('<div class="db-drow"><span class="fs-plain">' + esc(a.path) + '</span><span class="end">no page</span></div>');
+    }
+  }
+  return rows;
+}
+
+function documentsCard(d) {
+  const rows = documentRows(d);
+  if (!rows.length) return "";
+  return '<div class="card db-docs"><div class="fs-hd"><span class="over">Documents</span><span class="t-meta fs-r">a name opens its page in a new tab</span></div>' + rows.join("") + '</div>';
+}
+
+/* ===== the right column ===== */
 
 /* Whether the cycle's full test suite ran: verification.suite_run, null when the run never recorded it. */
 const SUITE_RUN_TEXT = {
@@ -721,298 +996,123 @@ function severityCounts(v) {
   for (const i of list(v.issues)) { const s = i.severity || "info"; sev[s] = (sev[s] || 0) + 1; }
   return Object.keys(sev).map(s => sev[s] + " " + s);
 }
-
-/* ===== the run as one story: the hero, its timeline, the phase a reader picks ===== */
-
-/* A checkpoint: marked by the data, or, in a data file written before the mark, a node named for approving. */
-function isCheckpoint(ph) { return ph.checkpoint === true || (ph.checkpoint === undefined && /approv/i.test(String(ph.id || ""))); }
-
-/* Each phase that ran or is running, at its true place in time: a phase with no start of its own starts where the one before it ended. */
-function spans(d, now) {
-  const out = [];
-  let prevEnd = null;
-  const waitingNode = d.waiting && typeof d.waiting === "object" ? d.waiting.node : null;
-  for (const ph of phasesOf(d)) {
-    const st = ph.status || "pending";
-    const ended = stampOf(ph.completed);
-    if (st === "skipped") { if (ended !== null) prevEnd = Math.max(prevEnd === null ? ended : prevEnd, ended); continue; }
-    const waiting = waitingNode === ph.id;
-    let s = stampOf(ph.started);
-    let e = ended;
-    if (st === "in_progress" || waiting) { e = now; if (s === null) s = (waiting && stampOf(d.waiting.since)) || prevEnd; }
-    if (s === null && e !== null) s = prevEnd === null ? e : prevEnd;
-    out.push({ ph, s, e, st, waiting, gate: isCheckpoint(ph) });
-    if (e !== null && (st === "completed" || st === "failed")) prevEnd = e;
-  }
-  return out;
-}
-
-/* Clock ticks a few apart, on round minutes. */
-function ticksOf(t0, t1) {
-  const steps = [1, 2, 5, 10, 15, 20, 30, 60, 120, 240, 480, 1440].map(m => m * 60000);
-  const step = steps.find(x => (t1 - t0) / x <= 6) || steps[steps.length - 1];
-  const out = [];
-  for (let t = Math.ceil(t0 / step) * step; t <= t1; t += step) out.push(t);
-  return out;
-}
-
-/* The picture: every phase a row, its bar at true scale; the run's work solid, a person's answer hatched. */
-function timeline(d, now, sel) {
-  const all = spans(d, now);
-  const timed = all.filter(x => x.s !== null && x.e !== null);
-  if (!timed.length) return "";
-  const t0 = Math.min.apply(null, timed.map(x => x.s));
-  let t1 = Math.max.apply(null, timed.map(x => x.e));
-  if (t1 - t0 < 60000) t1 = t0 + 60000;
-  const at = t => ((t - t0) / (t1 - t0) * 100).toFixed(3) + "%";
-  const ticks = ticksOf(t0, t1);
-  const lines = ticks.map(t => '<i class="g-line" style="left:' + at(t) + '"></i>').join("");
-  const axis = '<div class="g-row g-axis" aria-hidden="true"><span></span><span class="g-track">' +
-    ticks.map(t => '<span class="g-tick" style="left:' + at(t) + '">' + esc(fmtClock(new Date(t).toISOString())) + '</span>').join("") + '</span><span></span></div>';
-  const rows = all.map(x => {
-    const id = String(x.ph.id || x.ph.name);
-    const on = sel && sel.id === x.ph.id;
-    const kind = x.st === "failed" ? "bad" : x.waiting ? "wait" : x.gate ? "you" : x.st === "in_progress" ? "live" : "run";
-    const bar = x.s !== null && x.e !== null
-      ? '<i class="g-bar ' + kind + '" style="left:' + at(x.s) + ';width:max(4px,' + ((x.e - x.s) / (t1 - t0) * 100).toFixed(3) + '%)"></i>' : "";
-    const dur = x.st === "in_progress" || x.waiting ? elapsed(x.ph.started || (x.waiting && d.waiting.since) || "", now)
-      : x.s !== null && x.e !== null ? esc(fmtDur(x.e - x.s) || "<1m") : "";
-    return '<button type="button" class="g-row' + (on ? " on" : "") + (x.st === "pending" && !x.waiting ? " todo" : "") + (x.gate ? " gate" : "") +
-      '" data-ph="' + esc(id) + '" aria-pressed="' + on + '">' +
-      '<span class="g-name">' + esc(x.ph.name || x.ph.id) + '</span>' +
-      '<span class="g-track">' + lines + bar + '</span>' +
-      '<span class="g-dur">' + dur + '</span></button>';
-  }).join("");
-  const skipped = phasesOf(d).filter(p => p.status === "skipped" && !isCheckpoint(p)).map(p => p.name || p.id);
-  return '<div class="gantt">' + axis + rows + '</div>' +
-    '<div class="g-foot"><span class="g-key"><i class="g-bar run"></i>the run worked</span><span class="g-key"><i class="g-bar you"></i>waited for your answer</span>' +
-    (skipped.length ? '<span class="g-skip">Skipped: ' + esc(skipped.join(", ")) + '</span>' : "") + '</div>';
-}
-
-/* The figures under the title, each only when the data holds it. */
-function figures(d, now) {
-  const all = spans(d, now).filter(x => x.s !== null && x.e !== null);
-  const out = [];
-  if (all.length) {
-    const total = Math.max.apply(null, all.map(x => x.e)) - Math.min.apply(null, all.map(x => x.s));
-    const running = d.task && d.task.status !== "completed" && d.task.status !== "failed" && d.task.status !== "stopped";
-    out.push([fmtSpan(total) || "–", running ? "so far" : "start to finish"]);
-    const gates = all.filter(x => x.gate);
-    if (gates.length) out.push([fmtSpan(gates.reduce((n, x) => n + (x.e - x.s), 0)) || "–", "your answers, at " + plural(gates.length, "checkpoint")]);
-  }
-  const decs = [];
-  for (const ph of phasesOf(d)) for (const x of list(ph.decisions)) if (!x.earlier) decs.push(x);
-  if (decs.length) out.push([String(decs.length), "decisions, " + decs.filter(x => x.by === "operator").length + " by you"]);
-  const v = d.verification;
-  if (hasVerification(v) && v.status) {
-    const word = { passed: "Passed", passed_with_issues: "Passed", failed: "Failed" }[v.status] || String(v.status).replace(/_/g, " ");
-    const left = severityCounts(v);
-    out.push([word, "verification" + (left.length ? ", " + left.join(", ") : ""), VERDICT_TONE[v.status]]);
-  }
-  let open = 0;
-  for (const ph of phasesOf(d)) for (const r of list(ph.risks)) if (!isResolvedRisk(r)) open += 1;
-  if (open) out.push([String(open), open === 1 ? "open question or risk" : "open questions and risks"]);
-  if (!out.length) return "";
-  return '<div class="figs">' + out.map(f => '<div class="fig' + (f[2] ? " " + f[2] : "") + '"><b>' + esc(f[0]) + '</b><span>' + esc(f[1]) + '</span></div>').join("") + '</div>';
-}
-
-/* A headline the engine cut at its 120 characters ends in "…": shown up to its last whole clause instead, when one is long enough. */
-function whole(text) {
-  const t = String(text || "").trim();
-  if (!t.endsWith("…")) return t;
-  const body = t.slice(0, -1).trimEnd();
-  let at = -1;
-  for (const mark of ["; ", ". ", ": ", ", ", " — ", " - "]) at = Math.max(at, body.lastIndexOf(mark));
-  return at >= body.length * 0.4 ? body.slice(0, at).replace(/[\s;:,.—-]+$/, "") : t;
-}
-
-/* What the hero says, by the moment: stopped, done, a checkpoint waits, a phase runs, nothing started. */
-function heroText(d, now) {
-  const t = d.task || {};
-  const phases = phasesOf(d);
-  const count = doneCount(phases) + " of " + phases.length + " phases";
-  if (t.status === "stopped" || t.status === "failed") {
-    const failed = phases.find(p => p.status === "failed");
-    if (failed) return { chip: "Stopped", tone: "crit", title: failed.name + " failed", lead: whole(failed.headline), meta: count };
-    const first = phases.findIndex(p => p.stopped === true);
-    const at = first < 0 ? null : phases.slice(0, first).filter(p => p.status === "completed").pop();
-    return { chip: "Stopped", tone: "crit", title: at ? "Stopped after " + (at.name || at.id) : "Stopped", lead: at && stopAnswer(at) ? "Answered: " + stopAnswer(at) : "", meta: count };
-  }
-  if (t.status === "completed") {
-    const ended = phases.map(p => stampOf(p.completed)).filter(x => x !== null);
-    const outcome = phases.filter(p => p.status === "completed" && p.headline).pop();
-    return { chip: "Done", tone: "ok", title: outcome ? whole(outcome.headline) : (t.title || "Done"),
-      meta: ended.length ? "finished " + fmtWhen(new Date(Math.max.apply(null, ended)).toISOString()) : "" };
-  }
-  const waiting = d.waiting && typeof d.waiting === "object" ? d.waiting : null;
-  if (waiting) {
-    const first = list(waiting.read_first).find(entry => entry && entry.href);
-    const named = first ? (pagesOf(d).find(p => p.href === first.href) || { name: fileName(first.path || first.href) }).name : null;
-    return { chip: "Needs you", tone: "warn", title: waiting.question || "A checkpoint waits for your answer",
-      lead: '<b>Answer in the terminal.</b>' + (first ? ' Read first: ' + pageLink(first.href, named) : ""), leadHtml: true,
-      meta: esc(waiting.title || waiting.node) + ", waiting " + elapsed(waiting.since, now), metaHtml: true };
-  }
-  const running = phases.find(p => p.status === "in_progress");
-  if (running) return { chip: "Running", tone: "acc", title: t.title || "Running", lead: "Now: " + (running.name || running.id) + (t.current_activity ? ". " + t.current_activity : ""), meta: count };
-  if (phases.some(p => p.status !== "pending")) {
-    const next = phases.find(p => !isEnded(p));
-    return { chip: "Running", tone: "acc", title: t.title || "Running", lead: next ? "Next: " + (next.name || next.id) : "", meta: count };
-  }
-  return { chip: "Starting", tone: "acc", title: t.title || "Starting", lead: phases.length ? "First: " + (phases[0].name || phases[0].id) : "", meta: esc(t.type || "workflow") };
-}
-
-function hero(d, now, sel) {
-  const t = d.task || {};
-  const h = heroText(d, now);
-  return '<header class="hero" data-state="' + esc(h.chip) + '"><div class="wrap">' +
-    '<div class="hero-top"><span class="chip ' + h.tone + '">' + esc(h.chip) + '</span>' +
-      '<span class="hero-meta">' + esc(t.type || "workflow") + '</span>' +
-      (h.meta ? '<span class="hero-meta">' + (h.metaHtml ? h.meta : esc(h.meta)) + '</span>' : "") +
-      '<span class="hero-meta hero-upd" id="dbUpdated">' + esc(updatedText(d, now)) + '</span></div>' +
-    '<h1 class="hero-title">' + esc(h.title) + '</h1>' +
-    (h.lead ? '<p class="hero-lead">' + (h.leadHtml ? h.lead : esc(h.lead)) + '</p>' : "") +
-    (t.description ? '<details class="ask"' + (descOpen ? " open" : "") + '><summary><span class="ask-k">You asked</span><span class="ask-t">' + esc(t.description) + '</span></summary></details>' : "") +
-    figures(d, now) +
-    timeline(d, now, sel) +
-  '</div></header>';
-}
-
-/* ===== the pages to read ===== */
-
-function readNext(d) {
-  const done = d.task && d.task.status === "completed";
-  const order = p => p.kind === "explainer" ? 0 : p.kind === "mockups" ? 5 : 1;
-  const pages = pagesOf(d).filter(p => p.kind !== "dashboard" && (p.written || !done)).slice().sort((a, b) => order(a) - order(b));
-  if (!pages.length) return "";
-  return '<section class="sec"><h2 class="h2">Read next</h2><div class="docs">' + pages.map(p => {
-    const where = p.kind === "explainer" ? "Start here" : p.kind === "mockups" ? "Mockups" : phaseName(d, p.phase);
-    if (!p.written) return '<div class="doc off"><span class="dk-k">' + esc(where) + '</span><span class="dk-n">' + esc(p.name) + '</span><span class="dk-s">not written yet</span></div>';
-    return '<a class="doc' + (p.kind === "explainer" ? " lead" : "") + '" href="' + esc(p.href) + '" target="_blank" rel="noopener">' +
-      '<span class="dk-k">' + esc(where) + '</span><span class="dk-n">' + esc(p.name) + '</span>' +
-      (p.changing ? '<span class="dk-s">changes as the work goes</span>' : "") + '<span class="dk-a" aria-hidden="true">↗</span></a>';
-  }).join("") + '</div></section>';
-}
-
-/* ===== decisions and risks, for the whole run or the phase picked ===== */
-
-function decItem(x) {
-  if (!x || typeof x !== "object") return '<li class="it"><div class="it-t">' + esc(x) + '</div></li>';
-  const why = [x.rationale, x.note].filter(Boolean).join(". ");
-  return '<li class="it"><div class="it-t">' + esc(x.decision || "") + sourceChip(x) + triageMarks(x) + earlierNote(x) + '</div>' +
-    (why ? '<div class="it-s">' + esc(why) + '</div>' : "") + '</li>';
-}
-function riskItem(r) {
-  const label = (TAG_LABEL[r.tag] || r.tag) + (r.tag === "later" && r.step ? ": " + r.step : "");
-  return '<li class="it' + (r.tag === "resolved" ? " gone" : "") + '"><div class="it-t"><span class="tag ' + (TAG_TONE[r.tag] || "") + '">' + esc(label) + '</span>' + esc(r.risk) + '</div>' +
-    (r.change ? '<div class="it-s">→ ' + esc(r.change) + '</div>' : "") + '</li>';
-}
-
-/* One list: grouped under its phases for the whole run, flat for one phase. */
-function itemList(d, sel, take, item, sort) {
-  const groups = (sel ? [sel] : phasesOf(d)).map(ph => ({ ph, xs: sort(take(ph)) })).filter(g => g.xs.length);
-  if (!groups.length) return '<p class="none">None recorded' + (sel ? " in this phase" : "") + '.</p>';
-  if (sel) return '<ul class="items">' + groups[0].xs.map(item).join("") + '</ul>';
-  return groups.map(g => '<div class="grp"><button type="button" class="grp-h" data-ph="' + esc(g.ph.id) + '">' + esc(g.ph.name || g.ph.id) +
-    '<span>' + g.xs.length + '</span></button><ul class="items">' + g.xs.map(item).join("") + '</ul></div>').join("");
-}
-
-function phaseDetail(d, ph, now) {
-  const time = phaseTime(ph, now);
-  const fixes = list(ph.fixes);
-  const notes = progressNotes(ph);
-  const docs = pagesOf(d).filter(p => p.phase === ph.id && p.written);
-  const st = ph.status || "pending";
-  const state = st === "in_progress" ? "running" : st === "completed" ? (isCheckpoint(ph) ? "answered" : "done") : st.replace(/_/g, " ");
-  return '<div class="pd">' +
-    '<div class="pd-top"><button type="button" class="back" data-ph="">← Whole run</button>' +
-      '<span class="pd-meta">' + esc(state) + (time ? ", " + esc(time) : "") + (ph.attempt > 1 ? ", attempt " + esc(ph.attempt) : "") + '</span></div>' +
-    '<h2 class="pd-name">' + esc(ph.name || ph.id) + '</h2>' +
-    (ph.headline ? '<p class="pd-head">' + esc(whole(ph.headline)) + '</p>' : "") +
-    (ph.summary && st !== "skipped" ? '<p class="pd-sum">' + esc(ph.summary) + '</p>' : "") +
-    (ph.skip_reason ? '<p class="pd-sum">Skipped: ' + esc(ph.skip_reason) + '</p>' : "") +
-    (ph.gate && ph.gate.question ? '<div class="qa"><span>Asked</span><p>' + esc(ph.gate.question) + '</p>' + (ph.gate.answer ? '<span>You answered</span><p><b>' + esc(ph.gate.answer) + '</b></p>' : "") + '</div>' : "") +
-    (st === "in_progress" ? waveParts(d, ph) : "") +
-    (docs.length ? '<div class="pd-docs">' + docs.map(p => pageLink(p.href, p.name)).join("") + '</div>' : "") +
-    (fixes.length ? '<h3 class="h3">Fixed by the run</h3><ul class="items">' + fixes.map(f => '<li class="it"><div class="it-t">' + fixHtml(f) + '</div></li>').join("") + '</ul>' : "") +
-    (notes.length ? '<h3 class="h3">Skipped and sent-back groups</h3><ul class="items">' + notes.map(n => '<li class="it"><div class="it-t"><b>' + esc(n.kind) + '</b> ' + esc(n.text) + '</div></li>').join("") + '</ul>' : "") +
-  '</div>';
-}
-
-function story(d, now, sel) {
-  const decs = ph => list(ph.decisions);
-  const risks = ph => list(ph.risks).map(riskOf);
-  const byTagOrder = rs => rs.slice().sort((a, b) => TAG_ORDER.indexOf(a.tag) - TAG_ORDER.indexOf(b.tag));
-  const nd = (sel ? [sel] : phasesOf(d)).reduce((n, ph) => n + decs(ph).length, 0);
-  const nr = (sel ? [sel] : phasesOf(d)).reduce((n, ph) => n + risks(ph).length, 0);
-  return '<div class="story">' +
-    (sel ? phaseDetail(d, sel, now) : '<h2 class="h2">The whole run <span class="h2-n">pick a row in the timeline for one phase</span></h2>') +
-    '<div class="lists">' +
-      '<section><h3 class="h3">Decisions <span>' + nd + '</span></h3>' + itemList(d, sel, decs, decItem, x => x) + '</section>' +
-      '<section><h3 class="h3">Open questions and risks <span>' + nr + '</span></h3>' + itemList(d, sel, risks, riskItem, byTagOrder) + '</section>' +
-    '</div></div>';
-}
-
-/* ===== the side: verification, the task's traits, every file ===== */
-
-function verifyPanel(v) {
+function verificationCard(v) {
   if (!hasVerification(v)) return "";
   const issues = list(v.issues);
   const fixedSet = new Set(list(v.fixes).map(f => typeof f === "string" ? f : (f.finding || f.issue || f.description || "")));
   const isFixed = i => i.fixed === true || i.severity === "resolved" || fixedSet.has(i.description);
   const sevOrder = { critical: 0, high: 0, warning: 1, medium: 1, info: 2, low: 2 };
-  const sorted = issues.slice().sort((a, b) => (isFixed(a) - isFixed(b)) || ((sevOrder[a.severity] ?? 3) - (sevOrder[b.severity] ?? 3)));
-  const word = v.status ? String(v.status).replace(/_/g, " ") : "not recorded";
-  return '<section class="panel ver ' + (VERDICT_TONE[v.status] || "") + '"><h2 class="h3">Verification</h2>' +
-    '<div class="ver-v">' + esc(word.charAt(0).toUpperCase() + word.slice(1)) + '</div>' +
-    '<p class="ver-s">' + esc(suiteRunText(v)) + (v.reverify_count ? ", " + esc(plural(v.reverify_count, "re-run")) : "") + '</p>' +
-    (sorted.length ? '<ul class="items">' + sorted.map(i => '<li class="it' + (isFixed(i) ? " gone" : "") + '"><div class="it-t"><span class="sev ' + esc(i.severity || "info") + '">' + esc(i.severity || "info") + '</span>' +
-      esc(i.description || "") + (isFixed(i) && i.severity !== "resolved" ? ' <span class="fixedtag">fixed</span>' : "") + '</div></li>').join("") + '</ul>' : '<p class="none">No issues reported.</p>') +
-    (list(v.fixes).length ? '<h3 class="h3">Fixes applied</h3><ul class="items">' + v.fixes.map(f => '<li class="it"><div class="it-t">' + fixHtml(f) + '</div></li>').join("") + '</ul>' : "") +
-  '</section>';
+  const sorted = issues.slice().sort((a, b) =>
+    (isFixed(a) - isFixed(b)) || ((sevOrder[a.severity] ?? 3) - (sevOrder[b.severity] ?? 3)));  // open first
+  const counts = severityCounts(v);
+  return '<div class="card db-verify"><div class="fs-hd"><span class="over">Verification</span>' + (counts.length ? '<span class="t-meta fs-r">' + esc(counts.join(" · ")) + '</span>' : "") + '</div>' +
+    (v.status ? '<div class="db-kv db-line"><span class="pill ' + (VERDICT_TONE[v.status] || "") + '">' + esc(String(v.status).replace(/_/g, " ")) + '</span>' +
+      (v.reverify_count ? '<span class="t-meta">(' + plural(v.reverify_count, "re-run") + ')</span>' : "") + '</div>' : "") +
+    '<div class="db-line t-meta">' + esc(suiteRunText(v)) + '</div>' +
+    (sorted.length ? sorted.map(i =>
+      '<div class="db-line t-body issue' + (isFixed(i) ? ' fixed' : '') + '"><span class="sev ' + esc(i.severity || "info") + '">' + esc(i.severity || "info") + '</span>' +
+      esc(i.description || "") +
+      (isFixed(i) && i.severity !== "resolved" ? ' <span class="fixedtag">✓ fixed</span>' : "") +
+      (i.category ? '<div class="t-meta">' + esc(i.category) + (i.fixable != null ? (i.fixable ? " · auto-fixable" : " · manual") : "") + '</div>' : "") +
+      '</div>').join("") : '<div class="db-line t-body dim">No issues reported.</div>') +
+    (list(v.fixes).length ? '<div class="over">Fixes applied</div>' + v.fixes.map(f => '<div class="db-line t-body">' + fixHtml(f) + '</div>').join("") : "") +
+  '</div>';
 }
 
-function traitsPanel(c) {
+const SHOWN = 5;
+
+function fold(label, end, body, cls) {
+  return '<details class="db-fold' + (cls ? " " + cls : "") + '"><summary class="fold"><span class="caret">▸</span><span class="doc-w">' + label + '</span>' +
+    (end ? '<span class="end">' + end + '</span>' : "") + '</summary><div class="foldbody">' + body + '</div></details>';
+}
+
+/* Items grouped under their phase's name, in the order given. */
+function byPhase(items, line) {
+  let html = "", at = null;
+  for (const item of items) {
+    if (item.ph !== at) { at = item.ph; html += '<div class="db-grp">' + esc(at.name || at.id) + '</div>'; }
+    html += line(item.x);
+  }
+  return html;
+}
+
+function decisionsCard(d) {
+  const phases = phasesOf(d);
+  const all = [];
+  for (const ph of phases) for (const x of list(ph.decisions)) all.push({ ph, x });
+  const counted = all.filter(item => !item.x.earlier);
+  const byYou = counted.filter(item => item.x.by === "operator").length;
+  let body;
+  if (!all.length) body = '<div class="db-line t-body dim">No decisions recorded yet.</div>';
+  else if (d.task && d.task.status === "completed") {
+    body = '<div class="db-folds">' + phases.filter(ph => list(ph.decisions).length).map(ph => {
+      const decs = list(ph.decisions);
+      const who = [];
+      for (const x of decs) { const w = SOURCE_LABEL[x.by]; if (w && who.indexOf(w.toLowerCase()) < 0) who.push(w.toLowerCase()); }
+      return fold(esc(ph.name || ph.id), esc(decs.filter(x => !x.earlier).length + (who.length ? " · " + who.join(", ") : "")), decs.map(decisionLine).join(""));
+    }).join("") + '</div>';
+  } else {
+    const rest = all.slice(SHOWN);
+    body = byPhase(all.slice(0, SHOWN), decisionLine) + (rest.length ? fold(esc(rest.length + " more, by phase"), "", byPhase(rest, decisionLine), "db-more") : "");
+  }
+  return '<div class="card db-dec"><div class="fs-hd"><span class="over">Decisions</span>' +
+    (counted.length ? '<span class="t-meta fs-r">' + counted.length + ' — ' + byYou + ' by you</span>' : "") + '</div>' + body + '</div>';
+}
+
+function risksCard(d) {
+  const phases = phasesOf(d);
+  const all = [];
+  for (const ph of phases) for (const r of list(ph.risks)) all.push({ ph, x: riskOf(r), order: all.length });
+  if (!all.length) return "";
+  const resolved = all.filter(item => item.x.tag === "resolved").length;
+  const ranked = all.slice().sort((a, b) => (TAG_ORDER.indexOf(a.x.tag) - TAG_ORDER.indexOf(b.x.tag)) || (a.order - b.order));
+  const shown = ranked.slice(0, SHOWN).sort((a, b) => a.order - b.order);
+  const rest = ranked.slice(SHOWN);
+  const line = r => '<div class="db-line t-body' + (r.tag === "resolved" ? " dim" : "") + '">' + riskHtml(r) + '</div>';
+  return '<div class="card db-risks"><div class="fs-hd"><span class="over">Open questions and risks</span><span class="t-meta fs-r">' +
+    (all.length - resolved) + ' open · ' + resolved + ' resolved</span></div>' +
+    byPhase(shown, line) + (rest.length ? fold(esc(rest.length + " more, stop and open first"), "", byPhase(rest, line), "db-more") : "") + '</div>';
+}
+
+function characteristicsCard(c) {
   if (!c || typeof c !== "object" || !Object.keys(c).length) return "";
-  const name = k => k.replace(/_/g, " ");
-  const yes = Object.keys(c).filter(k => c[k] === true);
-  const no = Object.keys(c).filter(k => c[k] === false);
-  const other = Object.keys(c).filter(k => c[k] !== true && c[k] !== false);
-  return '<section class="panel"><h2 class="h3">The task</h2>' +
-    (yes.length ? '<div class="traits">' + yes.map(k => '<span class="trait">' + esc(name(k)) + '</span>').join("") + '</div>' : "") +
-    other.map(k => '<p class="ver-s">' + esc(name(k)) + ': ' + esc(c[k]) + '</p>').join("") +
-    (no.length ? '<p class="ver-s">Not: ' + esc(no.map(name).join(", ")) + '</p>' : "") + '</section>';
+  const entries = Object.entries(c).sort(([, a], [, b]) => (b === true) - (a === true));  // detected first
+  return '<div class="card db-traits"><div class="fs-hd"><span class="over">Task characteristics</span></div>' +
+    entries.map(([k, v]) => '<div class="db-drow">' + esc(k.replace(/_/g, " ")) + '<span class="end">' + esc(v === true ? "yes" : v === false ? "no" : v) + '</span></div>').join("") + '</div>';
 }
 
-function filesPanel(d) {
+function allFiles(d) {
   const all = [];
   for (const ph of phasesOf(d)) for (const a of list(ph.artifacts)) if (a && a.path) all.push({ a, ph });
-  for (const ph of phasesOf(d)) for (const x of list(ph.absent)) all.push({ a: { path: x.path || x.artifact, absent: x.reason }, ph });
   if (!all.length) return "";
-  return '<details class="panel files"><summary class="h3">All files <span>' + all.length + '</span></summary><ul class="items">' + all.map(({ a, ph }) =>
-    '<li class="it"><div class="it-t">' + (a.absent ? '<span class="dim">' + esc(fileName(a.path)) + ', not produced: ' + esc(a.absent) + '</span>' : aLink(a.html || a.path, esc(a.path))) + '</div><div class="it-s">' + esc(ph.name || ph.id) + '</div></li>').join("") + '</ul></details>';
+  return '<div class="db-files">' + fold("All files", String(all.length), all.map(({ a, ph }) =>
+    '<div class="db-drow">' + aLink(a.html || a.path, esc(a.path)) + '<span class="end">' + esc(ph.name || ph.id) + '</span></div>').join(""), "card flat") + '</div>';
 }
 
 /* ===== the page ===== */
 
-/* The phase shown below the hero: the one a reader picked, else the one that needs attention now; none for a finished run. */
-function selected(d) {
-  const phases = phasesOf(d);
-  if (picked !== null) return phases.find(p => String(p.id) === picked) || null;
+function pageHtml(d, now) {
   const t = d.task || {};
-  if (t.status === "completed") return null;
-  const waiting = d.waiting && typeof d.waiting === "object" ? phases.find(p => p.id === d.waiting.node) : null;
-  return waiting || phases.find(p => p.status === "in_progress") || phases.find(p => p.status === "failed") || null;
+  return '<h1 class="db-sr">' + esc(t.title || "Untitled task") + '</h1>' +
+    aboutStrip(d, now) +
+    leadBand(d, now) +
+    '<div class="cols2 db-cols">' +
+      '<div class="stack">' + phasesCard(d, now) + documentsCard(d) + '</div>' +
+      '<div class="stack">' + verificationCard(d.verification) + decisionsCard(d) + risksCard(d) + characteristicsCard(d.characteristics) + '</div>' +
+    '</div>' +
+    allFiles(d) +
+    '<div class="db-foot t-meta">Workflow dashboard · data: <code>dashboard-data.js</code> · read again every 5 s</div>';
 }
 
-function pageHtml(d, now) {
-  const sel = selected(d);
-  return hero(d, now, sel) +
-    '<main class="wrap body">' + readNext(d) +
-      '<div class="split">' + story(d, now, sel) +
-        '<aside class="rail">' + verifyPanel(d.verification) + traitsPanel(d.characteristics) + filesPanel(d) + '</aside>' +
-      '</div>' +
-      '<footer class="foot">Workflow dashboard. It reads <code>dashboard-data.js</code> again every 5 s.</footer>' +
-    '</main>';
+function toggleRow(row, open) {
+  const id = row.getAttribute("data-id");
+  const body = row.nextElementSibling;
+  row.classList.toggle("open", open);
+  row.setAttribute("aria-expanded", String(open));
+  const chev = row.querySelector(".fs-chev");
+  if (chev) chev.classList.toggle("up", open);
+  if (body) body.hidden = !open;
+  if (open) { openPhases.add(id); closedPhases.delete(id); } else { openPhases.delete(id); closedPhases.add(id); }
 }
 
 function draw(d) {
@@ -1020,14 +1120,24 @@ function draw(d) {
   if (!d || !d.task) return;
   lastData = d;
   app.innerHTML = pageHtml(d, Date.now());
-  app.querySelectorAll("[data-ph]").forEach(el => el.addEventListener("click", () => {
-    const id = el.getAttribute("data-ph");
-    const sel = selected(d);
-    picked = id === "" || (sel && String(sel.id) === id && el.classList.contains("g-row")) ? "" : id;
-    draw(lastData);
-    if (el.classList.contains("grp-h")) { const s = document.querySelector(".story"); if (s) s.scrollIntoView({ block: "start", behavior: "smooth" }); }
+  app.querySelectorAll('.db-prow[role="button"]').forEach(row => {
+    row.addEventListener("click", () => toggleRow(row, row.getAttribute("aria-expanded") !== "true"));
+    row.addEventListener("keydown", e => {
+      if (e.key !== "Enter" && e.key !== " ") return;
+      e.preventDefault();
+      toggleRow(row, row.getAttribute("aria-expanded") !== "true");
+    });
+  });
+  app.querySelectorAll("[data-act]").forEach(button => button.addEventListener("click", () => {
+    const open = button.getAttribute("data-act") === "expand";
+    app.querySelectorAll('.db-prow[role="button"]').forEach(row => toggleRow(row, open));
   }));
-  const desc = app.querySelector(".ask");
+  app.querySelectorAll("[data-tile]").forEach(tile => tile.addEventListener("click", () => {
+    const id = tile.getAttribute("data-tile");
+    pickedTile = pickedTile === id ? null : id;
+    draw(lastData);
+  }));
+  const desc = app.querySelector(".db-descfold");
   if (desc) desc.addEventListener("toggle", () => { descOpen = desc.open; });
 }
 
